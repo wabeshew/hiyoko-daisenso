@@ -2066,6 +2066,7 @@ function drawBars() {
     ctx.fillStyle = col; rrect(x + 2, y + 2, (w - 4) * b.hp / b.max, h - 4, (h - 4) / 2); ctx.fill();
     txt(name + ' ' + Math.ceil(b.hp), x + w / 2, y + h / 2 + 1, 12, '#fff', LINE);
   });
+  if (fast()) txt('▶▶ はやおくり', m.x + m.w / 2, y + h + 12, 12, '#fff', LINE);
 }
 // おしろが たたかれて いる あいだ、がめんの 左はしを 赤く ひからせる
 function drawWarn() {
@@ -2292,11 +2293,16 @@ setupUnitButtons();
 hudUpdate();
 openTitle();
 let last = 0;
+// てきが いない あいだは 2ばいそく（はじまりや なみの あいだの まち じかんを みじかく。たいほうの よこくの あいだは ふつう）
+function fast() {
+  if (mode !== 'playing' || G.result || G.lobs.length || (G.gun && G.gun.warned)) return false;
+  return !G.ents.some(e => e.side === 'foe' && e.st !== 'gone');
+}
 function frame(ts) {
   const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
   last = ts;
   if (mode === 'playing') feel(dt);
-  if (!(stopT > 0)) update(dt);   // とめて いる あいだは すすめない（hitstop。テストは update を じかに よぶので かわらない）
+  if (!(stopT > 0)) { const n = fast() ? 2 : 1; for (let i = 0; i < n; i++) update(dt); }   // とめて いる あいだは すすめない（hitstop。テストは update を じかに よぶので かわらない）
   draw();
   if (mode === 'playing') hudUpdate();
   requestAnimationFrame(frame);
