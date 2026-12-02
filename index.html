@@ -231,6 +231,18 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .title-btns{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; }
 .title-btns .big{ font-size:clamp(24px, 6vw, 34px); padding:10px 46px; }
 .title-row{ display:flex; gap:10px; margin-top:12px; align-items:center; }
+@media (orientation:landscape) and (max-height:420px){   /* 568×320 くらいでも スタートと あそびかたが きれない ように、けしきを ちぢめる */
+  .title-wrap{ padding:6px 12px 8px; }
+  .logo{ width:min(96%, 620px, 100vh); }
+  .subtitle{ margin-top:4px; font-size:14px; }
+  #heroArt{ min-height:0; }
+  .title-btns .big{ font-size:24px; padding:6px 36px; margin-top:4px; }
+  .title-btns .big.alt{ font-size:18px; }
+  .title-row{ margin-top:6px; }
+  .scene .badge-l, .scene .badge-r{ bottom:6px; }
+  .scene .badge-l{ font-size:13px; }
+  .scene .badge-r{ flex-direction:row; gap:6px; font-size:11px; padding:3px 12px; }   /* 1ぎょうに して はじめからと かさならない ように */
+}
 .badge-l, .badge-r{ position:absolute; bottom:12px; z-index:1; }
 .badge-l{ left:12px; font-size:15px; }
 .badge-r{
