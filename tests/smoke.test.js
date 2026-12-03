@@ -299,6 +299,26 @@ for (let n = 0; n < 30 * 3 && k2.st !== 'gone'; n++) D.update(1 / 30);
 assert.ok(k2.st === 'gone' && !k2.up, 'おいかえされても てを あげた まま: ' + JSON.stringify([k2.st, k2.up, k2.hp, p2.st, p2.hp, D.mode]));
 console.log('ok  クマの 大わざ');
 
+// ボスの カットイン：ステージの ボスが でると カットイン。その あいだは 時間が とまり、ボタンも きかない。おわると つづきから。中ボスには でない
+for (const [act, kind, want] of [[0, 'boss', true], [0, 'elite', false]]) {
+  D.debugBattle({ act, r: kind === 'boss' ? D.FLOORS : 3, kind, party: { piyo: 1 } });
+  D.G.foe.hp = D.G.foe.max * 0.6; D.G.grain = 400;
+  for (let n = 0; n < 30 && !D.G.bossOut; n++) D.update(1 / 30);
+  assert.ok(D.G.bossOut, 'ボスが でない');
+  if (!want) { assert.ok(!D.G.cutin, '中ボスに カットインが でた'); continue; }
+  assert.ok(D.G.cutin, 'ボスの カットインが でない');
+  const snap = () => JSON.stringify([D.G.t, D.G.grain, D.G.cannon, D.G.ents.map(e => [e.type, e.x, e.hp, e.st]), D.G.shots.length, D.G.waves.map(w => w.next)]);
+  const before = snap();
+  D.deploy(0); D.fireCannon(); D.upgradePurse();
+  for (let n = 0; n < 30; n++) D.update(1 / 30);
+  assert.strictEqual(snap(), before, 'カットインの あいだに 時間が すすんだ／ボタンが きいた');
+  for (let n = 0; n < 30; n++) D.update(1 / 30);
+  const t0 = D.G.t;
+  D.update(1 / 30);
+  assert.ok(D.G.t > t0, 'カットインの あとで 時間が すすまない');
+}
+console.log('ok  ボスの カットイン');
+
 // ゴリラの 大わざ：しょうげきはが おしろまで はしって、とおった なかま ぜんいん（とんで いても）と おしろに あたる。てを あげて いる あいだに とめると でない
 for (const stopIt of [false, true]) {
   D.newRun(); D.openMap(); D.run.party.king = 1; D.startBattle(D.nextNodes()[0], 'fight'); D.G.waves.length = 0;

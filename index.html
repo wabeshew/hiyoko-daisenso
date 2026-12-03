@@ -1221,14 +1221,14 @@ const unitCd = k => UNITS[k].cd * G.mods.cd;
 const purseRate = () => PURSE[G.purse].rate * G.mods.grainRate;
 const purseMax = () => Math.round(PURSE[G.purse].max * G.mods.grainMax);
 function deploy(i) {
-  if (mode !== 'playing' || G.result) return;
+  if (mode !== 'playing' || G.result || inCutin()) return;
   const k = G.slots[i];
   if (!k) return;
   if (G.grain < unitCost(k) || G.cool[k] > 0 || !spawn('ally', k)) { sfx.no(); return; }
   G.grain -= unitCost(k); G.cool[k] = unitCd(k); G.deployed++; sfx.deploy();
 }
 function upgradePurse() {
-  if (mode !== 'playing' || G.result) return;
+  if (mode !== 'playing' || G.result || inCutin()) return;
   const P = PURSE[G.purse];
   if (!P.up || G.grain < P.up) { sfx.no(); return; }
   G.grain -= P.up; G.purse++; sfx.up();
@@ -1236,7 +1236,7 @@ function upgradePurse() {
   pop('えさばこ レベルアップ！', homeFace() + 20, GROUND - 140);
 }
 function fireCannon() {
-  if (mode !== 'playing' || G.result) return;
+  if (mode !== 'playing' || G.result || inCutin()) return;
   if (G.cannon < G.cannonCd) { sfx.no(); return; }
   G.cannon = 0; sfx.cannon(); banner('コケコッコー！');
   wave();
@@ -1417,14 +1417,14 @@ function shake(n) {
   G.shk = { t: 0, life: s.t, a: s.a, x: s.x, ph: vrand() * TAU };
 }
 function flash() { if (!REDUCED) G.flash = { t: 0, life: 0.2 }; }
-// ボスの カットイン：ななめの 帯が はいって、ボスの 顔と なまえ、はける。そのあいだ たたかいは とめる（こつの バナーは そのあと）
-function cutin(k) { G.cutin = { k, t: 0, life: CUTIN_T }; hitstop(CUTIN_T); }
+// ボスの カットイン：ななめの 帯が はいって、ボスの 顔と なまえ、はける。そのあいだ たたかいの 時間は とまり（update()）、ボタンも きかない。こつの バナーは そのあと
+function cutin(k) { G.cutin = { k, t: 0, life: CUTIN_T }; }
+const inCutin = () => !!(G.cutin && G.cutin.t < G.cutin.life);
 // ゆれと ひかりは じっさいの 時間で すすめる（とめて いる あいだも ゆれる）
 function feel(dt) {
   stopT = Math.max(0, stopT - dt);
   if (G.shk) G.shk.t += dt;
   if (G.flash) G.flash.t += dt;
-  if (G.cutin) G.cutin.t += dt;
 }
 // いまの ゆれ [よこ, たて]。さいしょ つよく、だんだん おさまる
 function shakeOff() {
@@ -1459,6 +1459,7 @@ function confetti(n) {
 // ===================== UPDATE =====================
 function update(dt) {
   if (mode !== 'playing') return;
+  if (inCutin()) { G.cutin.t += dt; return; }   // カットインの あいだは 時間を とめる（てき・たま・タイマー・でて くる てき ぜんぶ）
   G.t += dt;
   G.grain = Math.min(purseMax(), G.grain + purseRate() * dt);
   if (run && run.free) { G.purse = PURSE.length - 1; G.grain = purseMax(); }   // デバッグの えさ むげん
@@ -2122,7 +2123,7 @@ function draw() {
   drawMinimap();
   if (G.info) drawBars();
   const b = G.banner;
-  if (b && b.t < b.life && !(G.cutin && G.cutin.t < G.cutin.life)) {   // カットインの あいだは こつを ださない（とめて いるので おわってから でる）
+  if (b && b.t < b.life && !inCutin()) {   // カットインの あいだは こつを ださない（とめて いるので おわってから でる）
     const k = Math.min(1, b.t / 0.18), z = clamp(W / 420, 0.85, 1.6);
     ctx.globalAlpha = b.t > b.life - 0.4 ? (b.life - b.t) / 0.4 : 1;
     txt(b.s, W / 2, H * 0.36, (32 + 12 * (1 - k)) * z, '#ffd42a', '#f08a00', '#fff');
@@ -2139,7 +2140,7 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
-  if (G.cutin && G.cutin.t < G.cutin.life) drawCutin(G.cutin);
+  if (inCutin()) drawCutin(G.cutin);
 }
 // ボスの カットイン（cutin()）。はいる 0.22びょう → とまる → さいごの 0.3びょうで ひだりへ はける
 function drawCutin(c) {
@@ -2171,12 +2172,12 @@ function drawCutin(c) {
   ctx.restore();
   const hk = REDUCED ? 1 : clamp((t - 0.2) / 0.15, 0, 1);   // 見出し：おおきく でて ドンと おちつく
   if (hk > 0) {
-    const name = FOES[c.k].name + 'だ！', hx = W * (W > H ? 0.3 : 0.32), hy = cy - Math.tan(-A) * (hx - cx);
+    const name = FOES[c.k].name + '登場！', hx = W * (W > H ? 0.3 : 0.32), hy = cy - Math.tan(-A) * (hx - cx);   // 「登場」は オーナーの きめ（2026-12-03。ほかは かんじを つかわない）
     let fs = bh * 0.46;
     ctx.font = '900 ' + Math.round(fs) + 'px ' + FONT;
     fs = Math.min(fs, fs * W * 0.56 / ctx.measureText(name).width);
     ctx.save(); ctx.globalAlpha = hk * (1 - out); ctx.translate(hx - out * out * W, hy); ctx.rotate(A - 0.06); ctx.scale(1 + 1.2 * (1 - hk), 1 + 1.2 * (1 - hk));
-    txt('ボス とうじょう', 0, -fs * 0.82, fs * 0.36, '#fff', LINE);
+    txt('Boss!!', 0, -fs * 0.9, fs * 0.5, '#ffd42a', LINE, '#fff');
     txt(name, 0, fs * 0.12, fs, '#1e120a', '#fff');
     ctx.restore();
   }
