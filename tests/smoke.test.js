@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -444,6 +444,33 @@ const dropped = D.G.ents.filter(x => x.type === 'hebi' && x.side === 'foe');
 assert.strictEqual(dropped.length, 3, 'たいほうで てきが 3びき おちない');
 assert.ok(dropped.every(x => Math.abs(x.x - D.G.len / 2) < D.G.len * 0.2), 'まんなかに おちない: ' + dropped.map(x => Math.round(x.x)));
 console.log('ok  とりでの たいほう');
+// はやおくり：てきが いない あいだは 2ばいそく。てきが いる・たいほうの よこく・おちて くる あいだ・カットインの あいだは ふつう
+D.debugBattle({ act: 0, r: 3, kind: 'fight', party: { piyo: 1 } });
+D.G.waves.length = 0;
+assert.ok(D.fast(), 'てきが いないのに はやおくりに ならない');
+const ff = D.spawn('foe', 'hebi');
+assert.ok(!D.fast(), 'てきが いるのに はやおくり');
+ff.st = 'gone';
+assert.ok(D.fast(), 'てきが かえったのに はやおくりに もどらない');
+D.debugBattle({ act: 2, r: 3, kind: 'fight', party: { piyo: 1 } });
+D.G.waves.length = 0; D.G.gun.next = D.G.t + D.GUN.warn + 0.5;
+assert.ok(D.fast(), 'ステージ3 で てきが いないのに はやおくりに ならない');
+const seenFF = { warn: false, lob: false };
+for (let n = 0; n < 30 * 4 && !D.G.ents.some(e => e.side === 'foe'); n++) {
+  D.update(1 / 30);
+  if (D.G.gun.warned) { seenFF.warn = true; assert.ok(!D.fast(), 'たいほうの よこくで はやおくり'); }
+  if (D.G.lobs.length) { seenFF.lob = true; assert.ok(!D.fast(), 'ヘビが おちて くる あいだに はやおくり'); }
+}
+assert.ok(seenFF.warn && seenFF.lob, 'たいほうの よこく・おちて くる ところを とおらない: ' + JSON.stringify(seenFF));
+assert.ok(!D.fast(), 'おちた ヘビが いるのに はやおくり');
+D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { piyo: 1 } });
+D.G.waves.length = 0; D.G.foe.hp = D.G.foe.max * 0.6;
+for (let n = 0; n < 30 && !D.G.cutin; n++) D.update(1 / 30);
+assert.ok(D.G.cutin, 'ボスの カットインが でない');
+const tCut = D.G.t;
+for (let n = 0; n < 10; n++) { assert.ok(!D.fast(), 'カットインの あいだに はやおくり'); D.update(1 / 30); }
+assert.strictEqual(D.G.t, tCut, 'カットインの あいだに 時間が すすんだ');
+console.log('ok  はやおくり');
 // デバッグ：えらんだ ステージ・だん・なかまで たたかい、おわると デバッグに もどる。セーブには さわらない
 Math.random = seeded(23);
 D.newRun(); D.openMap();
