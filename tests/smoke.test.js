@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,RUSH,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -471,6 +471,31 @@ const tCut = D.G.t;
 for (let n = 0; n < 10; n++) { assert.ok(!D.fast(), 'カットインの あいだに はやおくり'); D.update(1 / 30); }
 assert.strictEqual(D.G.t, tCut, 'カットインの あいだに 時間が すすんだ');
 console.log('ok  はやおくり');
+// ラッシュタイム：RUSH.at びょうを すぎると、えさ・コケコッコー！・てきの でかたが はやく なり、バナーが でる
+D.debugBattle({ act: 0, r: 3, kind: 'fight', party: { piyo: 1 } });
+D.G.ents.length = 0;
+const rushRate = () => {   // 1コマで ふえる えさと コケコッコー！、てきの つぎに でる までの びょう
+  D.G.grain = 0; D.G.cannon = 0; D.G.ents.length = 0; const w = D.G.waves[0]; w.next = D.G.t;
+  D.update(1 / 30); return [D.G.grain, D.G.cannon, w.next - D.G.t + 1 / 30];
+};
+while (D.G.t < D.RUSH.at - 1) { D.G.ents.length = 0; D.update(1 / 30); }   // てきは けして、たたかいを おわらせない
+assert.ok(!D.G.rush, 'はやすぎる ラッシュ');
+const rBefore = rushRate();
+for (let n = 0; n < 60 && !D.G.rush; n++) { D.G.ents.length = 0; D.update(1 / 30); }
+assert.ok(D.G.rush, 'ラッシュが はじまらない');
+assert.strictEqual(D.G.banner.s, 'ラッシュ タイム！');
+D.G.banner = null; D.update(1 / 30);
+const rAfter = rushRate();
+['えさ', 'コケコッコー！'].forEach((n, i) => assert.ok(Math.abs(rAfter[i] / rBefore[i] - D.RUSH[i ? 'cannon' : 'grain']) < 1e-6, n + 'が はやく ならない: ' + rBefore[i] + "→" + rAfter[i]));
+assert.ok(Math.abs(rBefore[2] / rAfter[2] - D.RUSH.foe) < 1e-6, 'てきが はやく でない: ' + rBefore[2] + "→" + rAfter[2]);
+// ボスの バナーが でて いる あいだは まって から
+D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { piyo: 1 } });
+D.G.waves.length = 0; D.G.t = D.RUSH.at - 0.1; D.G.foe.hp = D.G.foe.max * 0.6;
+for (let n = 0; n < 10; n++) D.update(1 / 30);
+assert.ok(D.G.cutin && !D.G.rush, 'ボスの カットイン・こつより さきに ラッシュ');
+for (let n = 0; n < 30 * 8 && !D.G.rush; n++) D.update(1 / 30);
+assert.ok(D.G.rush && D.G.banner.s === 'ラッシュ タイム！', 'ボスの こつの あとに ラッシュが はじまらない');
+console.log('ok  ラッシュタイム');
 // デバッグ：えらんだ ステージ・だん・なかまで たたかい、おわると デバッグに もどる。セーブには さわらない
 Math.random = seeded(23);
 D.newRun(); D.openMap();

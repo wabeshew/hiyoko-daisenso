@@ -469,6 +469,11 @@ const ALARM = [0.5, 0.25];   // おしろの HP が この わりあいを き�
 const LINE = '#4a2c17';  // ふちどりの 色。キャラの 絵と おなじ こげ茶
 const BG_H = 236;        // せなかの けしきの 絵の 高さ（下の はしを 地面に あわせる）
 // 手ごたえ（桜井 #003 #047 #103）。見せ場で 時間を とめる びょう（frame() が update を よばない だけで、たたかいの けっかは かわらない）
+// ラッシュタイム：たたかいが ながびくと（at びょう）、えさ・コケコッコー！が はやく たまり、てきも はやく でる（ばいりつ）。ボスの たたかいでは ボスが でた あとに なりやすい。
+// URL に ?rush を つけると 5びょうで はじまる（?rush=20 で 20びょう）。
+const RUSH = { at: 90, grain: 1.5, cannon: 1.5, foe: 1.25 };
+const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rush(?:=(\d+))?(?:&|$)/);
+if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
 const CUTIN_T = 1.7;   // ボスの カットインの ながさ（びょう。cutin()）
 const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.08, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
 // がめんの ゆれ：1＝小（たてだけ）、2＝中、3＝大。t＝びょう、a＝はば（せかいの px）
@@ -827,7 +832,7 @@ function newBattle(st, info) {
     home: { hp, max: hp, hit: 0 }, foe: { hp: st.base, max: st.base, hit: 0 },
     waves: st.waves.map(([type, first, every]) => ({ type, next: first, every })),
     gun: st.gun ? { next: st.gun[0], every: st.gun[1], warned: false, kick: 0 } : null, lobs: [], quakes: [], drops: 0, dropPoor: 0,
-    bossOut: false, alarm: 0, near: false, warn: 0, capT: 0, idleC: 0, result: null, endT: 0, banner: null, deployed: 0, deco: makeDeco(st, (info ? info.r : 0) * 977 + 13),
+    bossOut: false, rush: false, alarm: 0, near: false, warn: 0, capT: 0, idleC: 0, result: null, endT: 0, banner: null, deployed: 0, deco: makeDeco(st, (info ? info.r : 0) * 977 + 13),
     slots: UNIT_ORDER.filter(k => run && run.party[k])   // ボタンに ならべる なかま
   };
   stopT = 0;
@@ -1461,17 +1466,21 @@ function update(dt) {
   if (mode !== 'playing') return;
   if (inCutin()) { G.cutin.t += dt; return; }   // カットインの あいだは 時間を とめる（てき・たま・タイマー・でて くる てき ぜんぶ）
   G.t += dt;
-  G.grain = Math.min(purseMax(), G.grain + purseRate() * dt);
+  const rk = k => G.rush ? RUSH[k] : 1;
+  G.grain = Math.min(purseMax(), G.grain + purseRate() * rk('grain') * dt);
   if (run && run.free) { G.purse = PURSE.length - 1; G.grain = purseMax(); }   // デバッグの えさ むげん
   if (G.grain >= purseMax()) G.capT += dt;
   if (G.cannon >= G.cannonCd) G.idleC += dt;
   G.warn = Math.max(0, G.warn - dt);
   for (const k in G.cool) G.cool[k] = Math.max(0, G.cool[k] - dt);
-  if (G.cannon < G.cannonCd) { G.cannon = Math.min(G.cannonCd, G.cannon + dt); if (G.cannon === G.cannonCd) sfx.ready(); }
+  if (G.cannon < G.cannonCd) { G.cannon = Math.min(G.cannonCd, G.cannon + rk('cannon') * dt); if (G.cannon === G.cannonCd) sfx.ready(); }
   if (!G.result) {
+    if (!G.rush && G.t >= RUSH.at && !(G.banner && G.banner.t < G.banner.life)) {   // ほかの バナー（ボスの こつ など）が きえてから
+      G.rush = true; banner('ラッシュ タイム！', 'えさと コケコッコー！が はやく たまるよ'); sfx.alert(); shake(1);
+    }
     if (G.gun) fortGun(dt);
     for (const w of G.waves) if (G.t >= w.next) {
-      w.next += w.every;
+      w.next += w.every / rk('foe');
       for (let i = 0; i < (FOES[w.type].herd || 1); i++) { const e = spawn('foe', w.type); if (e) e.x += i * 24; }   // むれは とりでの なかから 1れつに でる
     }
     if (G.st.boss && !G.bossOut && G.foe.hp <= G.foe.max * 0.7) {
@@ -2084,7 +2093,9 @@ function drawBars() {
     ctx.fillStyle = col; rrect(x + 2, y + 2, (w - 4) * b.hp / b.max, h - 4, (h - 4) / 2); ctx.fill();
     txt(name + ' ' + Math.ceil(b.hp), x + w / 2, y + h / 2 + 1, 12, '#fff', LINE);
   });
-  if (fast()) txt('▶▶ はやおくり', m.x + m.w / 2, y + h + 12, 12, '#fff', LINE);
+  let ty = y + h + 12;
+  if (G.rush && !G.result) { txt('ラッシュ タイム', m.x + m.w / 2, ty, 13 * (REDUCED ? 1 : 1 + 0.08 * Math.sin(G.t * 8)), '#ffd42a', '#e8361a'); ty += 16; }   // ラッシュの あいだ ずっと
+  if (fast()) txt('▶▶ はやおくり', m.x + m.w / 2, ty, 12, '#fff', LINE);
 }
 // おしろが たたかれて いる あいだ、がめんの 左はしを 赤く ひからせる
 function drawWarn() {
