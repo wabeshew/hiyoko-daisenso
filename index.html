@@ -1026,6 +1026,7 @@ function fxDemo(k) {
   if (k === 'win') { G.waves.length = 0; near(foeFace() - 20); G.demo = () => { if (G.t > 1.2 && !G.result) hitBase('ally', G.foe.hp); }; }
   if (k === 'cannon') {   // コケコッコー！は いつも たまって いる
     for (let i = 0; i < 6; i++) spawn('foe', i % 3 ? 'hebi' : 'inoshishi', 0, HOME_X + 260 + i * 30);   // ヘビは おいかえし、イノシシは ふっとぶ（WAVE_FRZ）
+    G.banner = null;   // はじめての てきの こつで 波が かくれない ように
     G.demo = () => { G.cannon = G.cannonCd; };
   }
   if (boss) {   // ボスが でて 2.5びょうで おいかえす。その 3びょう あとに かつ
