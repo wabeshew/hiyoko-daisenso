@@ -9,17 +9,19 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,RUSH,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,skipWin,pinch,damage,fxDemo,frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
 
 // 描画の命令は 何もしないが、NaN や Infinity が わたされたら すぐ 落とす
+const fills = [];
 function mkCtx() {
   return new Proxy({}, {
     get(o, p) {
       if (p in o) return o[p];
       if (p === 'measureText') return () => ({ width: 100 });
+      if (p === 'fill') return () => { fills.push(o.fillStyle); };   // どの 色で ぬったか（HP の バーの たしかめ）
       return (...a) => { for (const v of a) if (typeof v === 'number' && !isFinite(v)) throw new Error('非有限の値: ' + String(p)); return { addColorStop() {} }; };
     },
     set(o, p, v) { if (typeof v === 'number' && !isFinite(v)) throw new Error('非有限の値: ' + String(p)); o[p] = v; return true; }
@@ -519,6 +521,106 @@ for (let n = 0; n < 18; n++) D.update(1 / 30);
 assert.ok(D.G.banner && D.G.banner.t < D.G.banner.life, 'ボスの こつが でて いない');
 assert.ok(D.G.rushBand.t >= D.G.rushBand.life, 'ボスの こつの うえに ラッシュの 帯が のこって いる');
 console.log('ok  ラッシュタイム');
+// 見せ場の 演出（見た目だけ）：かち・コケコッコー！・ボスを おいかえす・おしろの ピンチ
+{
+  // かち：星の かずは おしろの のこりの HP。カードに なるまで WIN_T、タップで とばせる、なかまは ばんざい
+  const winAt = hp => {
+    D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } });
+    D.G.waves.length = 0; D.G.home.hp = D.G.home.max * hp; D.deploy(0); D.update(1 / 30);
+    D.hitBase('ally', 1e9); return D.G.rank;
+  };
+  assert.deepStrictEqual([winAt(1), winAt(0.5), winAt(0.2)], [3, 2, 1], 'かちの 星の かず');
+  assert.strictEqual(D.G.endT, D.WIN_T);
+  assert.ok(!D.skipWin(), 'かった すぐ あとに とばせた（おした ゆびの つづき）');
+  let n = 0;
+  for (; D.mode === 'playing' && n < 30 * 5; n++) { D.update(1 / 30); D.draw(); if (n === 30) assert.ok(D.G.ents.some(e => e.st === 'cheer'), 'なかまが ばんざい しない'); }
+  assert.ok(Math.abs(n / 30 - D.WIN_T) < 0.1, 'カードまでの ながさ: ' + n / 30);
+  winAt(1); for (let i = 0; i < 15; i++) D.update(1 / 30);
+  assert.ok(D.skipWin(), 'タップで とばせない'); D.update(1 / 30);
+  assert.notStrictEqual(D.mode, 'playing', 'とばしても カードに ならない');
+  // コケコッコー！：おすと CHARGE_T とめて ためる（波は すぐ できる＝けっかは まえと おなじ）。じどうの ときは とめない
+  D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } });
+  D.update(1 / 30); D.G.cannon = D.G.cannonCd; D.fireCannon();
+  assert.ok(Math.abs(D.stopT - D.CHARGE_T) < 1e-9 && D.G.charge && D.G.koke, 'コケコッコー！で ためない');
+  assert.ok(D.G.fx.some(f => f.k === 'wave'), '波が できない');
+  assert.ok(!D.G.banner || D.G.banner.s !== 'コケコッコー！', '共通の バナーが でた');
+  D.draw();
+  D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } });
+  D.update(1 / 30); const s0 = D.stopT; D.hitBase('foe', D.G.home.max * 0.55);
+  assert.ok(D.G.kick && !D.G.charge && D.stopT === s0, 'じどうの コケコッコー！で とまった');
+  // ピンチ：HP が PINCH より すくない あいだ
+  assert.ok(!D.pinch()); D.hitBase('foe', D.G.home.hp - D.G.home.max * (D.PINCH - 0.01)); assert.ok(D.pinch(), 'ピンチに ならない'); D.draw();
+  // ボス：ステージの ボスは スロー・えさぶくろ・よろこぶ、中ボスは もじ だけ。もらえる えさは まえと おなじ
+  for (const [kind, r, top] of [['boss', D.FLOORS, true], ['elite', 2, false]]) {
+    D.debugBattle({ act: 0, r, kind, party: { piyo: 1 } });
+    D.G.waves.length = 0; D.G.foe.hp = D.G.foe.max * 0.6;
+    while (!D.G.ents.some(e => e.boss)) D.update(1 / 30);
+    while (D.G.cutin && D.G.cutin.t < D.G.cutin.life) D.update(1 / 30);
+    const b = D.G.ents.find(e => e.boss); D.G.grain = 0; D.damage(b, b.hp + 1);
+    assert.strictEqual(D.G.grain, b.d.grain, 'ボスの えさが かわった');
+    assert.ok(D.G.ko && !D.G.ko.mid === top, kind + ' の よって スロー（中ボスは もじ だけ）');
+    assert.strictEqual(D.G.fx.some(f => f.k === 'bag'), top, kind + ' の えさぶくろ');
+    for (let i = 0; i < 30; i++) { D.update(1 / 30); D.draw(); }
+  }
+}
+console.log('ok  見せ場の 演出');
+// Codex の レビュー（2026-12-05）の さいげん
+{
+  let ts = 1e7; const fr = () => D.frame(ts += 1000 / 60);
+  const bossUp = (kind, r) => {
+    D.debugBattle({ act: 0, r, kind, party: { piyo: 1 } });
+    D.G.waves.length = 0; D.G.foe.hp = D.G.foe.max * 0.6;
+    while (!D.G.ents.some(e => e.boss)) D.update(1 / 30);
+    while (D.G.cutin && D.G.cutin.t < D.G.cutin.life) D.update(1 / 30);
+    return D.G.ents.find(e => e.boss);
+  };
+  let b;
+  const bad = [], chk = f => { try { f(); } catch (e) { bad.push(e.message); } };
+  // 2. ボスの スローでも 1かいの update で すすむ ぶんは かわらない（わけかたが かわると かちまけが かわる）
+  chk(() => {
+    b = bossUp('boss', D.FLOORS); fr(); D.damage(b, b.hp + 1); assert.ok(D.G.ko);
+    for (let n = 0; n < 90; n++) { const t0 = D.G.t; fr(); const k = (D.G.t - t0) * 60; assert.ok(Math.abs(k - Math.round(k)) < 1e-6, 'スローで update の すすむ ぶんが かわった: ' + k); }
+  });
+  // 3. 中ボスの「やっつけた！」・ステージの ボスを おいかえしても、ラッシュの はじまりは かわらない
+  chk(() => {
+    b = bossUp('elite', 2); D.G.banner = null; D.G.t = D.RUSH.at - 0.1; D.damage(b, b.hp + 1);
+    for (let n = 0; n < 6; n++) D.update(1 / 30);
+    assert.ok(D.G.rush, '中ボスの もじで ラッシュが おくれた');
+    b = bossUp('boss', D.FLOORS); D.G.banner = { s: 'x', t: 0, life: 3.4 }; D.damage(b, b.hp + 1);
+    assert.ok(D.G.banner.t < D.G.banner.life, 'ボスを おいかえして こつの バナーの じかんが かわった');
+  });
+  // 5. コケコッコー！の ためと はじめの 命中の 止めを あわせても 0.5びょう いない
+  chk(() => {
+    D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.waves.length = 0;
+    D.spawn('foe', 'hebi', 0, 115); D.G.cannon = D.G.cannonCd; fr(); D.fireCannon();
+    let still = 0; for (let n = 0; n < 42; n++) { const t0 = D.G.t; fr(); if (D.G.t === t0) still++; }
+    assert.ok(still <= 30, 'コケコッコー！の 止めが ながい: ' + still + 'コマ');
+  });
+  //    ボスを おいかえして すぐ かっても、かちの えんしゅつには スローが かからない
+  chk(() => {
+    b = bossUp('boss', D.FLOORS); fr(); D.damage(b, b.hp + 1); D.hitBase('ally', 1e9);
+    let nf = 0; while (D.mode === 'playing' && nf < 400) { fr(); nf++; }
+    assert.ok(nf <= (D.WIN_T + D.STOP.win) * 60 + 4, 'ボスと とりでが いっしょだと カードまで ながい: ' + (nf / 60).toFixed(2));
+  });
+  // 6. よる さき（おいかえした ボス・ためる おしろ）は がめんの なか
+  chk(() => {
+    b = bossUp('boss', D.FLOORS); D.G.cam = 0; D.G.hold = 99; b.x = D.G.len - 150; D.damage(b, b.hp + 1);
+    const u = (D.G.ko.x - D.G.cam) / D.viewW(); assert.ok(u >= 0 && u <= 1, 'ボスが がめんの そと: ' + u.toFixed(2));
+    D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.cam = D.G.len; D.G.hold = 99; D.update(1 / 30);
+    D.G.cannon = D.G.cannonCd; D.fireCannon(); const cx = D.chargeX(); assert.ok(cx >= 0 && cx <= D.W, 'おしろの ひかりが がめんの そと: ' + cx);
+  });
+  // 4. HP の バーは のこりを ぬる（ピンチの ときは 赤く てんめつ）
+  chk(() => {
+    D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.update(1 / 30);
+    fills.length = 0; D.draw(); const nCol = c => fills.filter(x => x === c).length;
+    assert.ok(nCol('#6cd24a') >= 2 && nCol('#ff6b5b') >= 2, 'HP の バーの のこりが ぬられない');   // おしろ・とりでの うえの バーと、がめんの 上の バー
+    D.G.home.hp = D.G.home.max * 0.2; const seen = new Set();
+    for (let n = 0; n < 30; n++) { fills.length = 0; D.update(1 / 30); D.draw(); fills.forEach(c => seen.add(c)); }
+    assert.ok(seen.has('#ff3b2f') && seen.has('#ffa59c'), 'ピンチで HP の バーが てんめつ しない');
+  });
+  assert.deepStrictEqual(bad, [], 'レビューの さいげん');
+}
+console.log('ok  レビューの さいげん');
 // デバッグ：えらんだ ステージ・だん・なかまで たたかい、おわると デバッグに もどる。セーブには さわらない
 Math.random = seeded(23);
 D.newRun(); D.openMap();
@@ -551,4 +653,27 @@ assert.strictEqual(store[SAVE], normalSave, '?rush で ふつうの セーブが
 assert.strictEqual(store['hiyoko-daisenso-wins'], normalWins);
 assert.strictEqual(D.loadRun().hearts, 3, 'フラグなしで つづきから ハートが へっている');
 console.log('ok  ?rush と セーブ');
+// ?fx=… で 見せ場を すぐ ためせる。ふつうの セーブ・クリア回数は かわらない
+D.newRun(); D.run.coins = 178; D.openMap();   // セーブ ありで ひらく
+for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch']) {
+  const before = JSON.stringify(store);
+  global.location = { search: '?fx=' + k };
+  new Function(js)();
+  const F = window.__dbg;
+  delete global.location;
+  assert.strictEqual(F.mode, 'playing', '?fx=' + k + ' で たたかいに ならない');
+  const seen = { ko: false, win: false, pinch: false };
+  if (k === 'cannon') F.fireCannon();
+  for (let n = 0; n < 30 * 12; n++) {
+    F.update(1 / 30); if (n % 5 === 0) F.draw();
+    seen.ko = seen.ko || !!F.G.ko; seen.win = seen.win || F.G.result === 'win'; seen.pinch = seen.pinch || F.pinch();
+  }
+  if (k === 'win') assert.ok(seen.win, '?fx=win で かたない');
+  if (k === 'boss' || k === 'midboss') assert.ok(seen.ko && seen.win, '?fx=' + k + ' で ボスを おいかえさない');
+  if (k === 'pinch') assert.ok(seen.pinch && F.G.result !== 'lose', '?fx=pinch');
+  if (k === 'cannon') assert.ok(F.G.cannon === F.G.cannonCd, '?fx=cannon で コケコッコー！が たまらない');
+  F.newRun(); F.openMap();   // おやすみ → タイトル → はじめから（1. ?fx の なかの ぼうけんも ふつうの セーブには かかない）
+  assert.strictEqual(JSON.stringify(store), before, '?fx=' + k + ' で セーブが かわった');
+}
+console.log('ok  ?fx');
 console.log('ぜんぶ OK');
