@@ -8,7 +8,7 @@ const path = require('path');
 const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
+js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newsUnread,openNews,NEWS,newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
   'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -914,4 +914,22 @@ const MODE = 'hiyoko-daisenso-mode';
   D.hardSel = false;
 }
 console.log('ok  レビューの さいげん（むずかしい）');
+// おしらせ：あたらしい じゅん・漢字なし、見る まえは NEW、ひらくと 見た ことに なり、あたらしい おしらせが ふえると また NEW
+{
+  const N = D.NEWS, K = 'hiyoko-daisenso-news';
+  for (let i = 0; i < N.length; i++) {
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(N[i].d) && (i === 0 || N[i - 1].d >= N[i].d), 'おしらせが あたらしい じゅんに なって いない: ' + N[i].d);
+    assert.ok(!/[\u4e00-\u9fff]/.test(N[i].t), 'おしらせに 漢字が ある: ' + N[i].t);
+  }
+  delete store[K];
+  assert.ok(D.newsUnread(), 'はじめての ときに NEW が でない');
+  D.openNews();
+  assert.strictEqual(store[K], N[0].d, 'ひらいても 見た ことに ならない');
+  assert.ok(!D.newsUnread(), '見た あとも NEW が でる');
+  assert.ok(/12がつ 5にち/.test(els.newsList.innerHTML), 'おしらせの 日づけが でない');
+  store[K] = '2026-12-01';
+  assert.ok(D.newsUnread(), 'あたらしい おしらせが あるのに NEW が でない');
+  delete store[K];
+}
+console.log('ok  おしらせ');
 console.log('ぜんぶ OK');

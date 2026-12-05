@@ -234,6 +234,12 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .title-row[hidden]{ display:none; }
 .moderow .chip.on{ background:var(--orange); color:#fff; }
 .moderow .chip.on[data-hard="1"], .hardtag{ background:#e2574c; color:#fff; }
+.newtag{ position:absolute; top:-9px; right:-8px; font-size:10px; line-height:1; color:#fff; background:#e2574c; border:2px solid #fff; border-radius:999px; padding:2px 5px; }
+.newtag[hidden]{ display:none; }
+#newsBtn{ position:relative; }
+.news{ max-height:max(120px, calc(100vh - 210px)); overflow-y:auto; overscroll-behavior:contain; }   /* ながい ときは リストだけ スクロール（とじるは いつも 見える） */
+.news li{ display:block; }
+.news time{ display:block; font-size:11px; color:var(--orange-d); }
 .hardtag{ border-radius:999px; padding:1px 8px; font-size:12px; vertical-align:middle; }
 @media (orientation:landscape) and (max-height:420px){   /* 568×320 くらいでも スタートと あそびかたが きれない ように、けしきを ちぢめる */
   .title-wrap{ padding:6px 12px 8px; }
@@ -242,7 +248,8 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   #heroArt{ min-height:0; }
   .title-btns .big{ font-size:24px; padding:6px 36px; margin-top:4px; }
   .title-btns .big.alt{ font-size:18px; }
-  .title-row{ margin-top:6px; }
+  .title-row{ margin-top:6px; gap:6px; }
+  .title-row .chip{ font-size:12px; padding:3px 10px; }   /* あそびかた・おしらせが みぎしたの バッジと かさならない ように */
   .scene .badge-l, .scene .badge-r{ bottom:6px; }
   .scene .badge-l{ font-size:13px; }
   .scene .badge-r{ flex-direction:row; gap:6px; font-size:11px; padding:3px 12px; }   /* 1ぎょうに して はじめからと かさならない ように */
@@ -354,7 +361,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
         <button id="playBtn" class="big" type="button">スタート！</button>
       </div>
       <div id="modeRow" class="title-row moderow" hidden><button id="modeN" class="chip" type="button" data-hard="0">ふつう</button><button id="modeH" class="chip" type="button" data-hard="1">むずかしい</button></div>
-      <div class="title-row"><button id="howBtn" class="chip" type="button"><span data-ic="ic_hatena">❓</span> あそびかた</button><button id="dbgBtn" class="chip" type="button" hidden>🛠 デバッグ</button></div>
+      <div class="title-row"><button id="howBtn" class="chip" type="button"><span data-ic="ic_hatena">❓</span> あそびかた</button><button id="newsBtn" class="chip" type="button"><span data-ic="ic_kokekokko">📣</span> おしらせ<b id="newsNew" class="newtag" hidden>NEW</b></button><button id="dbgBtn" class="chip" type="button" hidden>🛠 デバッグ</button></div>
     </div>
     <div class="badge-l pill"><span data-ic="ic_trophy">🏆</span> クリア <b id="winCount">0</b> かい</div>
     <div class="badge-r"><span id="runInfo1">ぼうけんの はじまり</span><b id="runInfo2">のはら</b></div>
@@ -375,6 +382,14 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
       </ul>
       <p id="keyHint" class="keys" hidden>キーボード：すうじ で なかま ／ E で えさばこ ／ スペース で コケコッコー！ ／ ← → で みる ばしょ ／ P で おやすみ</p>
       <button id="howClose" class="big" type="button">わかった！</button>
+    </div>
+  </section>
+
+  <section id="newsScreen" class="overlay hidden">
+    <div class="card">
+      <h2>おしらせ</h2>
+      <ul id="newsList" class="howto news"></ul>
+      <button id="newsClose" class="big" type="button">とじる</button>
     </div>
   </section>
 
@@ -668,6 +683,17 @@ const TIPS = [
   ['コケコッコー！で てきを ふっとばして、すきに なかまを だそう', null],
   ['ちょっと たかい なかまは、つよいよ。えさを ためて だしてみよう', null]
 ];
+// おしらせ（タイトルの「おしらせ」。あたらしい ものを うえに たす。d は 公開した 日。ひらがな・カタカナ・分かち書きで みじかく）
+const NEWS = [
+  { d: '2026-12-05', t: 'むずかしい モードが できたよ！ 1かい クリア すると えらべる。じめんから モグラ、そらから タカが くるよ' },
+  { d: '2026-12-05', t: 'ボスが とりでの まえに いる ときに、こうげきが ボスを とおりぬけて とりでに あたって いたのを なおしたよ' },
+  { d: '2026-12-05', t: 'コケコッコー！が あたった てきが、ぴたっと とまってから ふっとぶ ように なったよ' },
+  { d: '2026-12-05', t: 'たたく とき・ふっとぶ ときの てごたえが つよく なったよ。つよい いちげきは がめんが ゆれる' },
+  { d: '2026-12-05', t: 'かった とき・コケコッコー！・ボスを おいかえした とき・おしろが あぶない ときが、もっと はでに なったよ' },
+  { d: '2026-12-05', t: 'たたかいが ながく なると ラッシュ タイム！ オレンジの おびが でて、えさが はやく たまるよ' },
+  { d: '2026-12-03', t: 'ボスが でて くると「Boss!!」の カットインが でるように なったよ' }
+];
+const NEWS_KEY = 'hiyoko-daisenso-news';   // さいごに 見た おしらせの 日（NEWS[0].d）
 
 // ===================== DOM =====================
 const $ = id => document.getElementById(id);
@@ -683,7 +709,7 @@ const els = {
   stageBtn: $('stageBtn'), loseNew: $('loseNew'),
   loseAgain: Array.from(document.querySelectorAll('.loseAgain')), loseOver: Array.from(document.querySelectorAll('.loseOver'))
 };
-const OVERLAYS = ['titleScreen', 'howScreen', 'mapScreen', 'pickScreen', 'winScreen', 'loseScreen', 'pauseScreen', 'debugScreen'];
+const OVERLAYS = ['titleScreen', 'howScreen', 'newsScreen', 'mapScreen', 'pickScreen', 'winScreen', 'loseScreen', 'pauseScreen', 'debugScreen'];
 Object.assign(els, { dbgBtn: $('dbgBtn'), dbgAct: $('dbgAct'), dbgFloor: $('dbgFloor'), dbgKind: $('dbgKind'), dbgUnits: $('dbgUnits'), dbgFree: $('dbgFree'), dbgMsg: $('dbgMsg') });
 
 // ===================== UTILS =====================
@@ -920,6 +946,7 @@ function openTitle() {
   armed = false; els.play.textContent = saved ? 'はじめから' : 'スタート！';
   els.play.classList.toggle('alt', !!saved);
   setText(els.winCount, wins());
+  $('newsNew').hidden = !newsUnread();
   els.modeRow.hidden = !(DEBUG || HARD_Q || hardSel || wins(false) >= 1);   // むずかしいは 1かい クリア してから（?debug・?hard では いつでも）
   $('modeN').classList.toggle('on', !hardSel); $('modeH').classList.toggle('on', hardSel);
   const f = saved ? saved.path.length : 0, a = saved ? saved.act : 0;
@@ -931,6 +958,13 @@ function setMode(h) {
   hardSel = h;
   if (!trialStore()) try { localStorage.setItem(MODE_KEY, hardSel ? 'hard' : 'normal'); } catch (_) {}   // ?rush・?fx の ためしでは おぼえない（ふつうの URL に のこさない）
   openTitle();
+}
+function newsUnread() { try { return (localStorage.getItem(NEWS_KEY) || '') < NEWS[0].d; } catch (_) { return false; } }
+function openNews() {
+  setHTML($('newsList'), NEWS.map(n => { const [, m, d] = n.d.split('-'); return '<li><time datetime="' + n.d + '">' + +m + 'がつ ' + +d + 'にち</time>' + n.t + '</li>'; }).join(''));
+  try { localStorage.setItem(NEWS_KEY, NEWS[0].d); } catch (_) {}
+  $('newsNew').hidden = true;
+  showOverlay('newsScreen'); $('newsList').scrollTop = 0;
 }
 function wins(h = hardSel) { try { return +localStorage.getItem(winsKey(h)) || 0; } catch (_) { return 0; } }
 function pause() { if (mode !== 'playing' || G.result) return; mode = 'paused'; showOverlay('pauseScreen'); bgmStop(); }
@@ -2731,6 +2765,8 @@ els.modeRow.addEventListener('click', e => {   // ふつう／むずかしい（
 els.cont.addEventListener('click', () => { ensureAudio(); run = loadRun(); if (run) openMap(); });
 $('howBtn').addEventListener('click', () => { ensureAudio(); showOverlay('howScreen'); });
 $('howClose').addEventListener('click', openTitle);
+$('newsBtn').addEventListener('click', () => { ensureAudio(); openNews(); });
+$('newsClose').addEventListener('click', openTitle);
 els.dbgBtn.hidden = !DEBUG;
 els.dbgBtn.addEventListener('click', () => { ensureAudio(); openDebug(); });
 $('dbgGo').addEventListener('click', () => { ensureAudio(); debugGo(); });
