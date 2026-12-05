@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -644,6 +644,24 @@ console.log('ok  見せ場の 演出');
   assert.ok(o.st === 'kb' && o.kbV * 0.45 > D.KB_DIST[0] + 20, 'しょうげきはで ふっとぶ きょりが のびない');
 }
 console.log('ok  ふだんの 手ごたえ');
+// ボス（中ボスも）が とりでの まえに いる あいだは、まとめて こうげき（コッコ・ドラゴン・おうさま）でも とりでに とどかない。ボスが いない・おいかえした あとは とどく
+for (const [kind, r] of [['boss', D.FLOORS], ['elite', 2]]) for (const u of ['kokko', 'drake', 'king']) {
+  D.debugBattle({ act: 0, r, kind, party: { [u]: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
+  const a = D.spawn('ally', u, 0, D.foeFace() - 30), hp0 = D.G.foe.hp;
+  D.strike(a, D.target(a)); assert.strictEqual(D.G.foe.hp, hp0 - a.atk, u + ' ボスが いない ときに とりでに とどかない');
+  const b = D.spawn('foe', D.G.st.boss[0], D.G.st.boss[1], D.foeFace() - 6), bh = b.hp, hp1 = D.G.foe.hp;
+  D.strike(a, D.target(a));
+  assert.ok(b.hp < bh && D.G.foe.hp === hp1, u + ' ボスを 貫通して とりでに あたった（' + kind + '）');
+  b.st = 'gone'; D.strike(a, D.target(a)); assert.ok(D.G.foe.hp < hp1, u + ' ボスを おいかえした あとに とどかない');
+}
+// とりでへ とんで いる たま（まめぴよ）は、とちゅうで ボスが でたら とどかない
+D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { mame: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
+const mm = D.spawn('ally', 'mame', 0, D.foeFace() - 60); D.strike(mm, D.target(mm));
+assert.ok(D.G.shots.length === 1 && !D.G.shots[0].to, 'まめが とりでへ とばない');
+const hpS = D.G.foe.hp; D.spawn('foe', D.G.st.boss[0], D.G.st.boss[1], D.foeFace() - 6);
+for (let i = 0; i < 30; i++) D.update(1 / 30);
+assert.strictEqual(D.G.foe.hp, hpS, 'とんで いる あいだに でた ボスを 貫通した');
+console.log('ok  ボスを 貫通しない');
 // Codex の レビュー（2026-12-05）の さいげん
 {
   let ts = 1e7; const fr = () => D.frame(ts += 1000 / 60);

@@ -1281,6 +1281,8 @@ function spawn(side, type, mul, at) {
   return e;
 }
 const feetY = e => GROUND + e.z - (e.d.fly ? 40 : 0);
+// ボス（中ボスも）が とりでの まえ（x より とりでがわ）に いる あいだは、まとめて こうげきも とりでへ とんで いた たまも とりでまで とどかない（2026-12-05、オーナー「ボスを 貫通して 城にも ダメージ」）
+const bossWall = (side, x) => side === 'ally' && G.ents.some(o => o.boss && o.side === 'foe' && o.st !== 'gone' && o.x - x >= -14);
 // いちばん まえの あいて（なかまなら 左はしの てき）か、とりで・おしろ の 近いほう
 function target(e) {
   let best = null, bd = Infinity;
@@ -1442,7 +1444,7 @@ function strike(e, tg) {
       const d = (o.x - e.x) * e.dir;
       if (d >= -14 && d <= e.d.range + 14) { damage(o, e.atk, e); if (e.d.push && o.st !== 'gone' && o.d.kb > 1) knock(o, e.atk); }   // ゾウ：おしかえす（からぴよ・きしぴよは おされない）
     }
-    if (((e.side === 'ally' ? foeFace() : homeFace()) - e.x) * e.dir <= e.d.range) hitBase(e.side, e.atk);
+    if (!bossWall(e.side, e.x) && ((e.side === 'ally' ? foeFace() : homeFace()) - e.x) * e.dir <= e.d.range) hitBase(e.side, e.atk);
   } else if (tg.o) damage(tg.o, e.atk, e);
   else hitBase(e.side, e.atk);
 }
@@ -1616,7 +1618,7 @@ function update(dt) {
     if (s.to && s.to.st !== 'gone') { s.ex = s.to.x; s.ey = feetY(s.to) - s.to.d.h * s.to.s * 0.5; }
     if (s.t >= s.dur) {
       s.done = true;
-      if (!s.to) hitBase(s.side, s.dmg);
+      if (!s.to) { if (!bossWall(s.side, s.x)) hitBase(s.side, s.dmg); }   // とんで いる あいだに ボスが でたら とどかない
       else {
         const hit = s.to.st !== 'gone';
         damage(s.to, s.dmg); if (s.stun && s.to.st !== 'gone') s.to.stun = s.stun;
