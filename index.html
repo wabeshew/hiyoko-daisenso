@@ -704,7 +704,8 @@ const MODE_KEY = 'hiyoko-daisenso-mode';
 const saveKey = h => SAVE_KEY + (h ? '-hard' : ''), winsKey = h => 'hiyoko-daisenso-wins' + (h ? '-hard' : '');
 let hardSel = false;
 try { hardSel = localStorage.getItem(MODE_KEY) === 'hard'; } catch (_) {}
-if (typeof location !== 'undefined' && /[?&]hard\b/.test(location.search)) hardSel = true;
+const HARD_Q = typeof location !== 'undefined' && /[?&]hard\b/.test(location.search);
+if (HARD_Q) hardSel = true;
 function saveRun(r) { r = r || run; if (r.debug) return; try { (trialStore() || localStorage).setItem(saveKey(r.hard), JSON.stringify(r)); } catch (_) {} }   // デバッグの たたかいは しまわない
 function loadRun() { const K = saveKey(hardSel); try { const ss = trialStore(), raw = ss && ss.getItem(K) !== null ? ss.getItem(K) : localStorage.getItem(K); const r = JSON.parse(raw || 'null'); return r && r.v === 2 ? Object.assign({ act: 0, coins: 0, slots: START_SLOTS }, r) : null; } catch (_) { return null; } }
 function clearRun() { const K = saveKey(run ? run.hard : hardSel); try { if (trialStore()) trialStore().setItem(K, 'null'); else localStorage.removeItem(K); } catch (_) {} }
@@ -918,12 +919,17 @@ function openTitle() {
   armed = false; els.play.textContent = saved ? 'はじめから' : 'スタート！';
   els.play.classList.toggle('alt', !!saved);
   setText(els.winCount, wins());
-  els.modeRow.hidden = !(DEBUG || hardSel || wins(false) >= 1);   // むずかしいは 1かい クリア してから（デバッグでは いつでも）
+  els.modeRow.hidden = !(DEBUG || HARD_Q || hardSel || wins(false) >= 1);   // むずかしいは 1かい クリア してから（?debug・?hard では いつでも）
   $('modeN').classList.toggle('on', !hardSel); $('modeH').classList.toggle('on', hardSel);
   const f = saved ? saved.path.length : 0, a = saved ? saved.act : 0;
   setText(els.runInfo1, saved ? 'つづき ステージ' + (a + 1) + ' の ' + (f + 1) + 'だんめ' : 'ぼうけんの はじまり');
   setText(els.runInfo2, f >= FLOORS ? fortName(a) : THEME_NAME[STAGES[a].themes[f]]);
   drawHero();
+}
+function setMode(h) {
+  hardSel = h;
+  if (!trialStore()) try { localStorage.setItem(MODE_KEY, hardSel ? 'hard' : 'normal'); } catch (_) {}   // ?rush・?fx の ためしでは おぼえない（ふつうの URL に のこさない）
+  openTitle();
 }
 function wins(h = hardSel) { try { return +localStorage.getItem(winsKey(h)) || 0; } catch (_) { return 0; } }
 function pause() { if (mode !== 'playing' || G.result) return; mode = 'paused'; showOverlay('pauseScreen'); bgmStop(); }
@@ -1050,6 +1056,7 @@ function fxDemo(k) {
     };
     return;
   }
+  hardSel = false;   // ほかの ためしは ふつうで（むずかしいの たてで とりでが こわれない）
   if (MELEE[k]) {
     const [us, foe] = MELEE[k];
     debugBattle({ act: 0, r: 2, kind: 'fight', party: Object.fromEntries(us.map(u => [u, 1])), free: true });
@@ -1358,7 +1365,7 @@ function deploy(i) {
   // かずの 上限（MAX_SIDE）。むずかしいでは いちばん まえの なかまが おうちに かえって いれかわる（とりでの たての まえに たまった なかまで ボタンが きかなく ならない ように）
   let ok = spawn('ally', k);
   if (!ok && G.hard) { const f = G.ents.filter(e => e.side === 'ally' && e.st !== 'gone').sort((a, b) => b.x - a.x)[0]; if (f) { defeat(f, true); ok = spawn('ally', k); } }
-  if (!ok) { sfx.no(); if (every('full', 1)) pop('なかまが いっぱい！', homeFace() + 30, GROUND - 120); return; }
+  if (!ok) { sfx.no(); return; }
   G.grain -= unitCost(k); G.cool[k] = unitCd(k); G.deployed++; sfx.deploy();
 }
 function upgradePurse() {
@@ -1572,6 +1579,7 @@ function reinCut(n) {
   R.left.shift(); R.on = { t: 0, n: 0, queue: REIN.foes[run ? run.act : 0].concat(G.st.boss ? REIN.boss : []) }; sfx.alert();
   const seen = run && (run.seen || (run.seen = {}));
   if (seen && !seen.rein) { seen.rein = 1; banner('うしろから てきが くるよ！', 'じめんが もりあがったら なかまを だそう。とりでは たてで まもられるよ'); }
+  else banner('うしろから くるよ！');   // じめんの しるしが 画面の そとでも わかる ように まいかい（ミニマップにも しるし）
   return Math.min(b.hp, b.max * line);
 }
 // ぞうえん：warn びょう しるしを だしてから、じめんから でる（かずの 上限なら あくまで まつ）。ぜんぶ おいかえしたら たてが きえる
@@ -2330,6 +2338,7 @@ function drawMinimap() {
   ctx.fillStyle = '#5cbf5a'; circ(sx(HOME_X), cy, 5);
   ctx.fillStyle = '#e2574c'; circ(sx(L - HOME_X), cy, 5);
   for (const e of G.ents) if (e.st !== 'gone') { ctx.fillStyle = e.side === 'ally' ? '#ffc61a' : '#8a3a30'; circ(sx(e.x), cy, e.boss ? 4.5 : 2.6); }
+  if (G.rein && G.rein.on && G.rein.on.t < REIN.warn && !G.result && Math.sin(G.t * 14) > -0.3) { ctx.fillStyle = '#ff3b2f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; circ(sx(reinX() + 33), cy, 6); ctx.stroke(); }   // ぞうえんが でる ところ（ちかちか）
 }
 // おしろと とりでの HP：ミニマップの 下に いつも 出す（カメラが どこを 見ていても わかる）
 function drawBars() {
@@ -2716,10 +2725,7 @@ els.play.addEventListener('click', () => {
   newRun(); openMap();
 });
 els.modeRow.addEventListener('click', e => {   // ふつう／むずかしい（えらんだ ほうを おぼえる）
-  const b = e.target.closest('[data-hard]'); if (!b) return;
-  hardSel = b.dataset.hard === '1';
-  try { localStorage.setItem(MODE_KEY, hardSel ? 'hard' : 'normal'); } catch (_) {}
-  openTitle();
+  const b = e.target.closest('[data-hard]'); if (b) setMode(b.dataset.hard === '1');
 });
 els.cont.addEventListener('click', () => { ensureAudio(); run = loadRun(); if (run) openMap(); });
 $('howBtn').addEventListener('click', () => { ensureAudio(); showOverlay('howScreen'); });

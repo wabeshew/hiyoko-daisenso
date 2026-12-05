@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -873,4 +873,45 @@ for (let s = 1; s <= 40; s++) {
 }
 D.hardSel = false;
 console.log('ok  むずかしい：とおくから うてる なかまが かならず でる');
+// Sol の レビュー（2026-12-05）の さいげん：むずかしい モード
+const boot = q => { global.location = { search: q }; new Function(js)(); delete global.location; return window.__dbg; };
+const MODE = 'hiyoko-daisenso-mode';
+{
+  // 2. ?rush・?fx で えらんだ むずかしいが、ふつうの URL に のこらない
+  const keep = store[MODE]; delete store[MODE];
+  boot('?rush').setMode(true);
+  assert.ok(!boot('').hardSel, '?rush で えらんだ むずかしいが ふつうの URL に のこった');
+  boot('?fx=knock').setMode(true);
+  assert.ok(!boot('').hardSel, '?fx で えらんだ むずかしいが ふつうの URL に のこった');
+  // 3. クリア 0かいでも ?hard なら ふつう ⇄ むずかしい を いったり きたり できる
+  const w = store['hiyoko-daisenso-wins']; delete store['hiyoko-daisenso-wins'];
+  const H = boot('?hard');
+  H.setMode(false);
+  assert.ok(!els.modeRow.hidden, '?hard で ふつうを えらぶと きりかえが きえる');
+  H.setMode(true); assert.ok(H.hardSel);
+  if (w !== undefined) store['hiyoko-daisenso-wins'] = w;
+  // 5. むずかしいを えらんで いても ?fx=win・boss・midboss は ふつうで うごいて かつ
+  store[MODE] = 'hard';
+  for (const k of ['win', 'boss', 'midboss']) {
+    const F = boot('?fx=' + k); let won = false;
+    for (let n = 0; n < 30 * 12; n++) { F.update(1 / 30); won = won || F.G.result === 'win'; }
+    assert.ok(won && !F.G.hard, 'むずかしいを えらんで いると ?fx=' + k + ' で かてない');
+  }
+  if (keep === undefined) delete store[MODE]; else store[MODE] = keep;
+  // 6. ふつうでは なかまが 30人の ときに だしても なにも でない（「なかまが いっぱい！」は ださない）
+  D.hardSel = false;
+  D.debugBattle({ act: 0, r: 2, kind: 'fight', party: { piyo: 1 }, free: true });
+  D.G.waves.length = 0;
+  for (let i = 0; i < 30; i++) D.spawn('ally', 'piyo', 0, 200 + i * 10);
+  const fx0 = D.G.fx.length; D.deploy(0);
+  assert.strictEqual(D.G.fx.length, fx0, 'ふつうで なかまが いっぱいの ときに ひょうじが でた');
+  // 4. ぞうえんの しらせは 2かいめ から も バナーで でる（地面の しるしが 画面の そとでも わかる）
+  D.hardSel = true;
+  D.debugBattle({ act: 0, r: 2, kind: 'fight', party: { piyo: 1 }, free: false });
+  D.run.seen = { rein: 1 }; D.G.waves.length = 0; D.G.banner = null;
+  D.hitBase('ally', 1e9);
+  assert.ok(D.G.banner && /うしろ/.test(D.G.banner.s), '2かいめ からの ぞうえんに しらせが でない');
+  D.hardSel = false;
+}
+console.log('ok  レビューの さいげん（むずかしい）');
 console.log('ぜんぶ OK');
