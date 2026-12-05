@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -787,4 +787,73 @@ for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch', 'knock', 'heavy', 
   assert.strictEqual(JSON.stringify(store), before, '?fx=' + k + ' で セーブが かわった');
 }
 console.log('ok  ?fx');
+// むずかしい モード：セーブは べつの キー（ふつうの つづきは きえない）
+Math.random = seeded(41);
+D.hardSel = false; D.newRun(); store[SAVE] = JSON.stringify(Object.assign(JSON.parse(store[SAVE]), { coins: 77 }));
+const normalKeep = store[SAVE];
+D.hardSel = true; D.newRun(); D.openMap();
+assert.ok(D.run.hard && store[SAVE + '-hard'], 'むずかしいの セーブが べつの キーに ない');
+assert.strictEqual(store[SAVE], normalKeep, 'むずかしいを はじめたら ふつうの セーブが かわった');
+assert.ok(D.loadRun().hard, 'むずかしいを えらぶと むずかしいの つづきが よめない');
+D.startBattle(D.nextNodes()[0], 'fight'); D.hitBase('foe', 1e9); fight(null);   // まける → ハートが へる
+assert.strictEqual(JSON.parse(store[SAVE + '-hard']).hearts, 2);
+D.hardSel = false;
+assert.strictEqual(D.loadRun().coins, 77, 'ふつうの つづきが よめない'); assert.ok(!D.loadRun().hard);
+assert.strictEqual(store[SAVE], normalKeep, 'むずかしいで まけたら ふつうの セーブが かわった');
+assert.ok(!D.battleDef(2, 'fight', 1).waves.some(w => w[0] === 'taka') && !D.battleDef(2, 'fight', 1).rein, 'ふつうに タカか ぞうえんが いる');
+console.log('ok  むずかしい：セーブが べつ');
+// うしろの ぞうえん：とりでの HP が 80%・40% を きると 1かいずつ。しるし（warn びょう）の あとに じめんから でて、おいかえすまで とりでの HP は ラインで とまる。ステージ1 の 1だんめは 80% だけ
+D.hardSel = true;
+D.debugBattle({ act: 0, r: 2, kind: 'fight', party: { piyo: 1 }, free: false });
+D.G.waves.length = 0;
+const reinN = () => D.G.ents.filter(e => e.rein && e.st !== 'gone').length;
+D.hitBase('ally', 1e9);
+assert.strictEqual(D.G.foe.hp, D.G.foe.max * 0.8, '大きな こうげきで 80% の ラインを とびこした');
+assert.ok(D.G.rein.on && !D.G.result, 'ぞうえんが こない');
+for (let n = 0; n < 30 * (D.REIN.warn - 0.2); n++) D.update(1 / 30);
+assert.strictEqual(reinN(), 0, 'しるしの まえに ぞうえんが でた');
+D.hitBase('ally', 500); assert.strictEqual(D.G.foe.hp, D.G.foe.max * 0.8, 'ぞうえんが いるのに とりでの HP が へった');
+for (let n = 0; n < 30 * 0.4; n++) D.update(1 / 30);
+assert.strictEqual(reinN(), D.REIN.foes[0].length, 'しるしの あとに ぞうえんが でない');
+assert.ok(D.G.ents.filter(e => e.rein).every(e => Math.abs(e.x - D.reinX()) < 80), 'ぞうえんが おしろの ちかくに でない');
+for (const e of D.G.ents) if (e.rein) D.damage(e, 1e9);
+D.update(1 / 30);
+assert.ok(!D.G.rein.on, 'ぞうえんを おいかえしても たてが きえない');
+D.hitBase('ally', 1e9); assert.strictEqual(D.G.foe.hp, D.G.foe.max * 0.4, '40% の ラインで とまらない');
+for (let n = 0; n < 30 * 3; n++) D.update(1 / 30);
+for (const e of D.G.ents) if (e.rein) D.damage(e, 1e9);
+D.update(1 / 30); D.hitBase('ally', 1e9);
+assert.strictEqual(D.G.result, 'win', 'ぞうえんの あと とりでが こわれない');
+D.debugBattle({ act: 0, r: 0, kind: 'fight', party: { piyo: 1 }, free: false });
+assert.deepStrictEqual(D.G.rein.left, [0.8], 'ステージ1 の 1だんめの ラインが おかしい');
+// むずかしいでは おしろの じどうの コケコッコー！は ない
+D.hitBase('foe', D.G.home.max * 0.8);
+assert.strictEqual(D.G.alarm, 0, 'むずかしいで おしろが じぶんで コケコッコー！');
+assert.ok(!D.G.fx.some(f => f.k === 'wave'));
+console.log('ok  むずかしい：うしろの ぞうえん と じどうの コケコッコー！なし');
+// タカ：ステージ2 から。ちかくで たたく なかまは あたらず、とおくから うてる なかまと コケコッコー！は あたる。なかまの 上を こえて おしろへ
+assert.ok(D.battleDef(2, 'fight', 1, true).waves.some(w => w[0] === 'taka') && !D.battleDef(2, 'fight', 0, true).waves.some(w => w[0] === 'taka'), 'タカの でる ステージが おかしい');
+D.debugBattle({ act: 1, r: 2, kind: 'fight', party: { piyo: 1, mame: 1, kokko: 1 }, free: true });
+D.G.waves.length = 0; D.G.banner = null;
+const hawk = D.spawn('foe', 'taka', 0, D.foeFace() - 400);
+const near = D.spawn('ally', 'piyo', 0, hawk.x - 20), far = D.spawn('ally', 'mame', 0, hawk.x - 100), kok = D.spawn('ally', 'kokko', 0, hawk.x - 30);
+assert.notStrictEqual(D.target(near).o, hawk, 'ぴよが タカを ねらう');
+assert.strictEqual(D.target(far).o, hawk, 'まめぴよが タカを ねらわない');
+assert.strictEqual(D.target(hawk).o, null, 'タカが なかまを ねらう');
+const hp0 = hawk.hp; D.strike(kok, D.target(kok)); assert.strictEqual(hawk.hp, hp0, 'コッコの まとめて こうげきが タカに あたった');
+D.strike(far, D.target(far)); for (let n = 0; n < 30; n++) D.update(1 / 30);
+assert.ok(hawk.hp < hp0, 'まめぴよの まめが タカに あたらない');
+const hp1 = hawk.hp; D.G.cannon = D.G.cannonCd; D.fireCannon(); for (let n = 0; n < 45; n++) D.update(1 / 30);
+assert.ok(hawk.hp < hp1 || hawk.st === 'gone', 'コケコッコー！が タカに あたらない');
+console.log('ok  むずかしい：タカ');
+// とおくから うてる なかまが いなければ、なかまの こうほに かならず 1人 でる
+for (let s = 1; s <= 40; s++) {
+  Math.random = seeded(s * 31);
+  D.newRun(); D.run.party = s % 2 ? { piyo: 1, kara: 1 } : { piyo: 1, kara: 1, haya: 1, kokko: 1, shark: 1 };
+  D.offerMates(() => {});
+  assert.ok(D.picks.some(p => /まめぴよ|カウボーイぴよ|むらさきドラゴン|おうさまぴよ/.test(p.html)), 'とおくから うてる なかまが こうほに ない seed=' + s);
+  assert.ok(D.picks.filter(p => p.html.includes('あたらしい なかま')).length <= (s % 2 ? 3 : 1) , 'いっぱいなのに あたらしい なかまが おおい');
+}
+D.hardSel = false;
+console.log('ok  むずかしい：とおくから うてる なかまが かならず でる');
 console.log('ぜんぶ OK');
