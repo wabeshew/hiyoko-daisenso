@@ -1439,12 +1439,13 @@ function strike(e, tg) {
   }
   if (HEAVY.has(e.type) && e.atk < RING_DMG) bsnd('thud');   // つよい 一撃の ドンは damage()・hitBase() が べつに かぞえて ならす
   if (e.d.area) {
+    const wall = bossWall(e.side, e.x);   // とどめで ボスが きえる まえに きめる
     if (e.d.fire) G.fx.push({ k: 'fire', x: e.x + e.dir * 18, y: feetY(e) - e.d.h * e.s * 0.55, dir: e.dir, len: e.d.range, t: 0, life: 0.4 });
     for (const o of G.ents) if (o.side !== e.side && o.st !== 'gone') {
       const d = (o.x - e.x) * e.dir;
       if (d >= -14 && d <= e.d.range + 14) { damage(o, e.atk, e); if (e.d.push && o.st !== 'gone' && o.d.kb > 1) knock(o, e.atk); }   // ゾウ：おしかえす（からぴよ・きしぴよは おされない）
     }
-    if (!bossWall(e.side, e.x) && ((e.side === 'ally' ? foeFace() : homeFace()) - e.x) * e.dir <= e.d.range) hitBase(e.side, e.atk);
+    if (!wall && ((e.side === 'ally' ? foeFace() : homeFace()) - e.x) * e.dir <= e.d.range) hitBase(e.side, e.atk);
   } else if (tg.o) damage(tg.o, e.atk, e);
   else hitBase(e.side, e.atk);
 }

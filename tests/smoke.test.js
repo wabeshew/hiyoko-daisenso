@@ -661,7 +661,9 @@ for (const [kind, r] of [['boss', D.FLOORS], ['elite', 2]]) for (const u of ['ko
   const b = D.spawn('foe', D.G.st.boss[0], D.G.st.boss[1], D.foeFace() - 6), bh = b.hp, hp1 = D.G.foe.hp;
   D.strike(a, D.target(a));
   assert.ok(b.hp < bh && D.G.foe.hp === hp1, u + ' ボスを 貫通して とりでに あたった（' + kind + '）');
-  b.st = 'gone'; D.strike(a, D.target(a)); assert.ok(D.G.foe.hp < hp1, u + ' ボスを おいかえした あとに とどかない');
+  b.hp = 1; b.kbLeft = 1; const hp2 = D.G.foe.hp; D.strike(a, D.target(a));
+  assert.ok(b.st === 'gone' && D.G.foe.hp === hp2, u + ' ボスへの とどめが とりでにも はいった');
+  D.strike(a, D.target(a)); assert.ok(D.G.foe.hp < hp1, u + ' ボスを おいかえした あとに とどかない');
 }
 // とりでへ とんで いる たま（まめぴよ）は、とちゅうで ボスが でたら とどかない
 D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { mame: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
