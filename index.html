@@ -476,7 +476,7 @@ const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rus
 if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
 const CUTIN_T = 1.7;   // ボスの カットインの ながさ（びょう。cutin()）
 const RUSH_BAND_T = 2.5;   // ラッシュの はじまりの 帯の ながさ（びょう。drawRushBand()）
-const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.08, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
+const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.13, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
 // 見せ場の 演出（2026-12-05、オーナーの いらい。どれも 見た目だけで、たたかいの けっかは かえない）
 const WIN_T = 2.0;          // かってから カードに なるまで（G.endT。止め STOP.win を たして 2.35びょう。まけは 1.6 の まま）
 const WIN_STAR = [0.7, 0.35];   // かちの 星が でる はじめと 間（びょう）。WIN_RANK＝おしろの のこりの HP が これ いじょうで ★3・★2、ほかは ★1
@@ -494,6 +494,9 @@ const RING_DMG = 40;     // この こうげき力 いじょうの 一撃（つ�
 // ふだんの 手ごたえ（2026-12-05、オーナーの いらい）。止めるのは たたいた がわと たたかれた がわの 2たい だけ（e.frz。画面ぜんたいの hitstop() は つかわないので 乱戦でも カクカク しない）。
 // 止めの びょう＝base ＋ こうげき力 × per（上限 max）。ふっとびは min より みじかく しない。おいかえす（ざこ）は defeat。2たいだけ じっさいに とまるので、たたかいの けっかは すこし かわる
 const FRZ = { base: 0.02, per: 0.0008, max: 0.09, min: 0.04, defeat: 0.03 };
+// コケコッコー！の 波が あたった てき（2026-12-05、オーナー「もっと 露骨に 止めて いい」）：1たいずつ t びょう その場で とめて、ふつうの a ばいの はばで ふるわせてから とばす。
+// 波は キャラで ないので とまらず、つぎの てきへ すすむ（画面ぜんたいは 止めないので、たくさん いても カクカク しない）。おいかえした ざこは 星を stars こ（gap びょうに 1かい まで）
+const WAVE_FRZ = { t: 0.22, a: 2.2, stars: 8, gap: 0.03 };
 const KB_DIST = [50, 90];   // ふっとぶ きょり（こうげき力 10 いか → 50、90 いじょう → 90）
 const SND_GAP = 0.035, SND_PITCH = 0.06, SND_VOL = 0.8;   // たたかいの 音：しゅるいごとの 間（びょう）、高さの ゆれ（±半音 くらい）、大きさ（間が みじかく なった ぶん すこし ちいさく）
 const HIT_RATES = [1, 0.84, 1.19];   // ヒットの 音の 3しゅるい（もとの 音・ひくい・たかい。おなじのを つづけない）
@@ -1022,7 +1025,7 @@ function fxDemo(k) {
   const near = x => Object.keys(party).forEach((u, i) => { const e = spawn('ally', u); if (e) e.x = x - i * 28; });
   if (k === 'win') { G.waves.length = 0; near(foeFace() - 20); G.demo = () => { if (G.t > 1.2 && !G.result) hitBase('ally', G.foe.hp); }; }
   if (k === 'cannon') {   // コケコッコー！は いつも たまって いる
-    for (let i = 0; i < 6; i++) spawn('foe', 'hebi', 0, HOME_X + 260 + i * 30);
+    for (let i = 0; i < 6; i++) spawn('foe', i % 3 ? 'hebi' : 'inoshishi', 0, HOME_X + 260 + i * 30);   // ヘビは おいかえし、イノシシは ふっとぶ（WAVE_FRZ）
     G.demo = () => { G.cannon = G.cannonCd; };
   }
   if (boss) {   // ボスが でて 2.5びょうで おいかえす。その 3びょう あとに かつ
@@ -1326,6 +1329,9 @@ function waveHit(f) {
     if (!f.hit.size) { if (!(G.t - G.fireT < 0.15)) hitstop(STOP.cannon); shake(2); }   // さいしょに あたった ときだけ とめる（ためた すぐ あとは とめない。ためと あわせて 0.5びょうを こえない）
     f.hit.add(e); damage(e, CANNON_DMG * G.mods.cannonDmg, null, true);   // 波は じぶんの 止め・ゆれが あるので つよい 一撃の あつかいに しない
     if (e.st !== 'gone') knock(e);
+    if (e.st === 'gone' && e.boss) continue;   // ボスを おいかえした ときは defeat() の 見せ場（STOP.boss・スロー）の まま
+    freeze(e, null, WAVE_FRZ.t); e.frzA = WAVE_FRZ.a;   // 露骨に とめて おおきく ふるわせる（おいかえした ざこも とんで いく まえに とまる）
+    if (e.st === 'gone' && every('wavePoof', WAVE_FRZ.gap)) stars(e.x, feetY(e) - e.d.h * e.s * 0.5, WAVE_FRZ.stars);
   }
 }
 // はじけまめ：まめが あたると はじけて、ちかくの てき（HOP_R の なか）1たいに はんぶんの まめが とぶ。はじけた まめは もう はじけない
@@ -1345,7 +1351,7 @@ function knock(e, n) {
 const frzOf = n => Math.min(FRZ.max, FRZ.base + n * FRZ.per);
 // たたいた がわ（by）と たたかれた がわ（o）だけ s びょう とめる。o は その あいだ よこに ふるえる（drawEnt。見た目だけ）
 function freeze(o, by, s) {
-  if (!(o.frz >= s)) o.frz = o.frzMax = s;
+  if (!(o.frz >= s)) { o.frz = o.frzMax = s; o.frzA = 1; }
   if (by && by.st !== 'gone') { if (!(by.frz > 0)) by.frzMax = 0; by.frz = Math.max(by.frz || 0, s); }   // たたいた がわは ふるえない
 }
 // ゆれて いる とちゅうなら ゆらさない（乱戦で ゆれっぱなしに ならない ように）
@@ -2101,7 +2107,7 @@ function drawEnt(e) {
     if (e.trem > 0) x = e.kbX + Math.sin(e.t * 90) * 3 * e.s * e.trem / TREMBLE_T;
     else { const p = Math.sin(clamp((KB_T - e.kbT - TREMBLE_T) / (KB_T - TREMBLE_T), 0, 1) * Math.PI); y -= p * 24; rot = -e.dir * 0.4 * p; }
   }
-  if (e.frzMax && e.frz > 0 && !REDUCED) x += Math.sin(G.t * 110) * 3 * e.s * e.frz / e.frzMax;   // とめられて いる あいだ よこに ふるえて、だんだん よわく（見た目だけ）
+  if (e.frzMax && e.frz > 0 && !REDUCED) x += Math.sin(G.t * 110) * 3 * e.s * (e.frzA || 1) * e.frz / e.frzMax;   // とめられて いる あいだ よこに ふるえて、だんだん よわく（見た目だけ）
   if (e.st === 'gone') { y += e.oy; rot = -e.dir * e.spin; a = clamp(e.fade, 0, 1); flip = -flip; }
   else shadow(e.trem > 0 && e.st === 'kb' ? e.kbX : e.x, GROUND + e.z + 2, h * 0.32, h * 0.08);
   const up = im && e.up && UP_H[e.type] && sprite(e.type + '_up');   // 大わざの まえの ポーズ

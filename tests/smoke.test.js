@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,skipWin,pinch,damage,waveHit,fxDemo,FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,skipWin,pinch,damage,waveHit,fxDemo,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -623,7 +623,22 @@ console.log('ok  見せ場の 演出');
   D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
   const h1 = D.spawn('foe', 'zou', 0, 300); D.G.shk = null;
   D.waveHit({ x: 0, t: 1, life: 1, hit: new Set() });
-  assert.ok(!(h1.frz > 0) && Math.abs(h1.kbV * 0.45 - D.KB_DIST[0]) < 1e-6, 'コケコッコー！の 波が つよい 一撃に なった');
+  assert.ok(Math.abs(h1.kbV * 0.45 - D.KB_DIST[0]) < 1e-6 && D.G.snd.thudBig === undefined, 'コケコッコー！の 波が つよい 一撃に なった');
+  // コケコッコー！の 波：あたった てきは 1たいずつ WAVE_FRZ.t とまって おおきく ふるえる（おいかえした ざこも）。画面ぜんたいの 止めは さいしょの 1かいだけ。ボスを おいかえした ときは とめない
+  assert.ok(Math.abs(h1.frz - D.WAVE_FRZ.t) < 1e-9 && h1.frzA === D.WAVE_FRZ.a && h1.st === 'kb', '波で ふっとぶ てきが とまらない');
+  D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
+  const ws = [0, 1, 2].map(i => D.spawn('foe', 'hebi', 0, 300 + i * 30)); D.G.fireT = -9;
+  const fxN = D.G.fx.length, wf = { x: 0, t: 1, life: 1, hit: new Set() }; D.waveHit(wf);
+  assert.ok(ws.every(e => e.st === 'gone' && Math.abs(e.frz - D.WAVE_FRZ.t) < 1e-9), '波で おいかえした ざこが とまらない');
+  assert.ok(Math.abs(D.stopT - D.STOP.cannon) < 1e-9, '波の さいしょの 止め: ' + D.stopT);
+  assert.ok(D.G.fx.slice(fxN).some(f => f.k === 'stars' && f.ps.length === D.WAVE_FRZ.stars), '波で おいかえした ときの 星');
+  const y0 = ws[0].x; for (let i = 0; i < 3; i++) D.update(1 / 30);   // とめて いる あいだは とんで いかない
+  assert.strictEqual(ws[0].x, y0, '波で おいかえした ざこが すぐ とんだ');
+  const w4 = D.spawn('foe', 'hebi', 0, 400); D.waveHit(wf); assert.ok(w4.frz > 0, 'あとから きた てきも とまる');
+  D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { piyo: 1 } }); D.G.waves.length = 0;
+  const bk = D.spawn('foe', 'kuma', 0, 300); bk.boss = true; bk.hp = 50;
+  D.waveHit({ x: 0, t: 1, life: 1, hit: new Set() });
+  assert.ok(bk.st === 'gone' && !(bk.frz > 0) && Math.abs(D.stopT - D.STOP.boss) < 1e-9, 'ボスを 波で おいかえした ときの 止めが かわった');
   ({ a, o } = duel('piyo', 'zou')); o.hp = o.max * 2 / 3 + 1;
   D.G.quakes.push({ x0: 330, x: 330, dir: 1, side: 'ally', dmg: 70, hit: new Set(), t: 0 }); D.update(1 / 30);
   assert.ok(o.st === 'kb' && o.kbV * 0.45 > D.KB_DIST[0] + 20, 'しょうげきはで ふっとぶ きょりが のびない');
