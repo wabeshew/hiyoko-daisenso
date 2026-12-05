@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,skipWin,pinch,damage,fxDemo,frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,skipWin,pinch,damage,waveHit,fxDemo,FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -564,6 +564,71 @@ console.log('ok  ラッシュタイム');
   }
 }
 console.log('ok  見せ場の 演出');
+// ふだんの 手ごたえ：ふっとび・つよい 一撃・ざこを おいかえす・乱戦の 音（2026-12-05）
+{
+  const duel = (u, foe) => {
+    D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { [u]: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
+    const a = D.spawn('ally', u, 0, 300), o = D.spawn('foe', foe, 0, 320), far = D.spawn('ally', 'piyo', 0, 150);
+    return { a, o, far };
+  };
+  // 1. ふっとびの さかいめ：2たい だけ とまって（ほかは うごく）、そのあと とぶ。画面は ゆらさない
+  let { a, o, far } = duel('piyo', 'inoshishi');
+  const x0 = o.x, fx0 = far.x; D.G.shk = null;
+  a.stun = 99; o.hp = o.max / 2 + 5; D.damage(o, 10, a);
+  assert.strictEqual(o.st, 'kb', 'ふっとばない');
+  assert.ok(Math.abs(o.frz - D.FRZ.min) < 1e-9 && Math.abs(a.frz - D.FRZ.min) < 1e-9, 'ぴよの ふっとびの 止めが FRZ.min で ない: ' + o.frz);
+  assert.ok(!D.G.shk, 'ぴよの ふっとびで 画面が ゆれた');
+  D.update(1 / 30);
+  assert.strictEqual(o.x, x0, 'とめて いる あいだに とんだ'); assert.ok(far.x > fx0, 'ほかの なかままで とまった');
+  for (let i = 0; i < 30 && o.st === 'kb'; i++) D.update(1 / 30);
+  assert.ok(Math.abs(Math.abs(o.x - x0) - D.KB_DIST[0]) < 3, 'ぴよの ふっとぶ きょり: ' + Math.abs(o.x - x0));
+  D.draw();
+  // 2. つよい 一撃：止めは 20＋こうげき力×0.8 ミリびょう（上限 90）。画面は ゆれ（中）、ゆれて いる あいだは かさねない。ふっとびは とおく
+  ({ a, o } = duel('king', 'zou'));
+  D.G.shk = null; D.damage(o, 60, a);
+  assert.ok(Math.abs(o.frz - 0.068) < 1e-9 && Math.abs(a.frz - 0.068) < 1e-9, 'こうげき力 60 の 止め: ' + o.frz);
+  assert.ok(D.G.shk && D.G.shk.a === 4, 'つよい 一撃で ゆれない');
+  const shk = D.G.shk; D.update(1 / 30); D.damage(o, 60, a);
+  assert.strictEqual(D.G.shk, shk, 'ゆれて いる あいだに ゆれを かさねた');
+  ({ a, o } = duel('king', 'zou')); const xz = o.x;
+  a.stun = 99; D.damage(o, 200, a); assert.ok(Math.abs(o.frz - D.FRZ.max) < 1e-9, '止めの 上限');
+  for (let i = 0; i < 40 && o.st === 'kb'; i++) D.update(1 / 30);
+  assert.ok(Math.abs(Math.abs(o.x - xz) - D.KB_DIST[1]) < 5, 'つよい ふっとびの きょり: ' + Math.abs(o.x - xz));
+  ({ a, o } = duel('piyo', 'zou')); D.G.shk = null; D.damage(o, 10, a);
+  assert.ok(!(o.frz > 0) && !(a.frz > 0) && !D.G.shk, 'よわい ヒットで とまった・ゆれた');
+  D.G.shk = null; D.hitBase('ally', 60); assert.ok(D.G.shk && D.G.shk.a === 2, 'とりでへの つよい 一撃で ゆれない');
+  D.G.shk = null; D.hitBase('ally', 10); assert.ok(!D.G.shk, 'とりでへの よわい 一撃で ゆれた');
+  // 3. ざこを おいかえす：2たい ちょっと とめて、ちいさな 星 5こ・けむり 0.8びょう・はずむ えさ。ボスは まえの まま
+  ({ a, o } = duel('piyo', 'hebi')); D.G.fx.length = 0; D.G.snd.poof = -9;
+  D.damage(o, o.hp + 1, a);
+  assert.ok(Math.abs(o.frz - D.FRZ.defeat) < 1e-9 && Math.abs(a.frz - D.FRZ.defeat) < 1e-9, 'おいかえした ときの 止め');
+  const st = D.G.fx.find(f => f.k === 'stars'), bm = D.G.fx.find(f => f.k === 'boom'), tx = D.G.fx.find(f => f.k === 'text');
+  assert.ok(st && st.ps.length === 5 && bm && bm.life === 0.8 && tx && tx.hop, 'おいかえした ときの 星・けむり・えさ');
+  for (let i = 0; i < 10; i++) D.draw();
+  const o2 = D.spawn('foe', 'hebi', 0, 320); D.G.fx.length = 0; D.damage(o2, o2.hp + 1, a);
+  assert.ok(!D.G.fx.some(f => f.k === 'stars'), 'つづけて おいかえすと 星が ふえすぎる');
+  // 4. 乱戦の 音：しゅるいごとに SND_GAP びょうに 1かい。ヒットの 音は まえと ちがう しゅるい。つよい 一撃の ドンは べつに かぞえる
+  ({ a, o } = duel('piyo', 'zou'));
+  const v = []; for (let i = 0; i < 6; i++) { D.G.snd.hit = -9; D.damage(o, 1, a); v.push(D.hitV); }
+  assert.ok(v.every((x, i) => !i || x !== v[i - 1]), 'おなじ ヒットの 音が つづいた: ' + v);
+  D.G.snd.hit = D.G.t; const h = D.G.snd.hit; D.damage(o, 1, a); assert.strictEqual(D.G.snd.hit, h, 'SND_GAP の なかで ヒットの 音が なった');
+  D.G.t += D.SND_GAP + 1e-6; D.damage(o, 1, a); assert.ok(D.G.snd.hit > h, 'SND_GAP の あとに ヒットの 音が ならない');
+  D.G.snd.thud = D.G.t; D.G.snd.thudBig = -9; D.damage(o, 60, a);
+  assert.strictEqual(D.G.snd.thudBig, D.G.t, 'つよい 一撃の ドンが ふつうの ドンの 間に まけた');
+  D.G.snd.hit = D.G.t; const hv = D.hitV; D.damage(o, 1, a); assert.strictEqual(D.hitV, hv, '間引いて ならさなかった ヒットで しゅるいが かわった');
+  // Sol の レビューの さいげん：あとから たたいた がわも とまる・波は つよい 一撃に しない・ゴリラの しょうげきはは とおくへ
+  ({ a, o } = duel('king', 'zou')); const a2 = D.spawn('ally', 'king', 0, 290);
+  D.damage(o, 90, a); D.damage(o, 90, a2);
+  assert.ok(a2.frz > 0, 'あとから たたいた がわが とまらない');
+  D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
+  const h1 = D.spawn('foe', 'zou', 0, 300); D.G.shk = null;
+  D.waveHit({ x: 0, t: 1, life: 1, hit: new Set() });
+  assert.ok(!(h1.frz > 0) && Math.abs(h1.kbV * 0.45 - D.KB_DIST[0]) < 1e-6, 'コケコッコー！の 波が つよい 一撃に なった');
+  ({ a, o } = duel('piyo', 'zou')); o.hp = o.max * 2 / 3 + 1;
+  D.G.quakes.push({ x0: 330, x: 330, dir: 1, side: 'ally', dmg: 70, hit: new Set(), t: 0 }); D.update(1 / 30);
+  assert.ok(o.st === 'kb' && o.kbV * 0.45 > D.KB_DIST[0] + 20, 'しょうげきはで ふっとぶ きょりが のびない');
+}
+console.log('ok  ふだんの 手ごたえ');
 // Codex の レビュー（2026-12-05）の さいげん
 {
   let ts = 1e7; const fr = () => D.frame(ts += 1000 / 60);
@@ -655,23 +720,25 @@ assert.strictEqual(D.loadRun().hearts, 3, 'フラグなしで つづきから �
 console.log('ok  ?rush と セーブ');
 // ?fx=… で 見せ場を すぐ ためせる。ふつうの セーブ・クリア回数は かわらない
 D.newRun(); D.run.coins = 178; D.openMap();   // セーブ ありで ひらく
-for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch']) {
+for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch', 'knock', 'heavy', 'defeat', 'sound']) {
   const before = JSON.stringify(store);
   global.location = { search: '?fx=' + k };
   new Function(js)();
   const F = window.__dbg;
   delete global.location;
   assert.strictEqual(F.mode, 'playing', '?fx=' + k + ' で たたかいに ならない');
-  const seen = { ko: false, win: false, pinch: false };
+  const seen = { ko: false, win: false, pinch: false, kb: false, frz: false, gone: false };
   if (k === 'cannon') F.fireCannon();
   for (let n = 0; n < 30 * 12; n++) {
     F.update(1 / 30); if (n % 5 === 0) F.draw();
+    for (const e of F.G.ents) { seen.kb = seen.kb || e.st === 'kb'; seen.frz = seen.frz || e.frz > 0; seen.gone = seen.gone || (e.side === 'foe' && e.st === 'gone'); }
     seen.ko = seen.ko || !!F.G.ko; seen.win = seen.win || F.G.result === 'win'; seen.pinch = seen.pinch || F.pinch();
   }
   if (k === 'win') assert.ok(seen.win, '?fx=win で かたない');
   if (k === 'boss' || k === 'midboss') assert.ok(seen.ko && seen.win, '?fx=' + k + ' で ボスを おいかえさない');
   if (k === 'pinch') assert.ok(seen.pinch && F.G.result !== 'lose', '?fx=pinch');
   if (k === 'cannon') assert.ok(F.G.cannon === F.G.cannonCd, '?fx=cannon で コケコッコー！が たまらない');
+  if (['knock', 'heavy', 'defeat', 'sound'].includes(k)) assert.ok(seen.kb && seen.frz && (k !== 'defeat' || seen.gone) && !F.G.result, '?fx=' + k + ' で ぶつからない: ' + JSON.stringify(seen));
   F.newRun(); F.openMap();   // おやすみ → タイトル → はじめから（1. ?fx の なかの ぼうけんも ふつうの セーブには かかない）
   assert.strictEqual(JSON.stringify(store), before, '?fx=' + k + ' で セーブが かわった');
 }
