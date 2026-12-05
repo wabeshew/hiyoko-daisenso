@@ -8,7 +8,7 @@ const path = require('path');
 const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
+js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
   'fast,RUSH,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -46,6 +46,8 @@ global.document = {
 };
 const store = {};
 global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+const sstore = {};
+global.sessionStorage = { getItem: k => (k in sstore ? sstore[k] : null), setItem: (k, v) => { sstore[k] = String(v); }, removeItem: k => { delete sstore[k]; } };
 global.requestAnimationFrame = () => {};
 Object.defineProperty(global, 'navigator', { value: { maxTouchPoints: 0 }, configurable: true });
 new Function(js)();
@@ -509,4 +511,23 @@ D.hitBase('ally', 1e9); fight(null);
 assert.strictEqual(D.mode, 'debug', 'おわっても デバッグに もどらない: ' + D.mode);
 assert.strictEqual(store[SAVE], realSave, 'デバッグで セーブが かわった');
 console.log('ok  デバッグ');
+// ?rush で ためしても、ふつうの セーブ（ハート・クリア回数）は かわらない。?rush の なかでは つづきから そのまま あそべる
+Math.random = seeded(29);
+D.newRun(); D.run.hearts = 3; D.openMap();
+const normalSave = store[SAVE], normalWins = store['hiyoko-daisenso-wins'];
+global.location = { search: '?rush' };
+new Function(js)();
+const R = window.__dbg;
+delete global.location;
+R.run = R.loadRun(); R.openMap();
+assert.strictEqual(R.run.hearts, 3, '?rush で つづきから よめない');
+R.startBattle(R.nextNodes()[0], 'fight');
+R.hitBase('foe', 1e9);   // まける
+for (let n = 0; n < 30 * 10 && R.mode === 'playing'; n++) R.update(1 / 30);
+assert.strictEqual(R.run.hearts, 2);
+assert.strictEqual(R.loadRun().hearts, 2, '?rush の なかの つづきから で ハートが もどった');
+assert.strictEqual(store[SAVE], normalSave, '?rush で ふつうの セーブが かわった');
+assert.strictEqual(store['hiyoko-daisenso-wins'], normalWins);
+assert.strictEqual(D.loadRun().hearts, 3, 'フラグなしで つづきから ハートが へっている');
+console.log('ok  ?rush と セーブ');
 console.log('ぜんぶ OK');

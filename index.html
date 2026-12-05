@@ -657,9 +657,11 @@ function shuffle(a, rand) { for (let i = a.length - 1; i > 0; i--) { const j = M
 // ===================== SAVE =====================
 // いまの ぼうけん（run）を まるごと しまう。マスを おえるたびに しまうので、たたかいの とちゅうで やめると その まえから やりなおし
 const SAVE_KEY = 'hiyoko-daisenso-v2';
-function saveRun(r) { r = r || run; if (r.debug) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(r)); } catch (_) {} }   // デバッグの たたかいは しまわない
-function loadRun() { try { const r = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return r && r.v === 2 ? Object.assign({ act: 0, coins: 0, slots: START_SLOTS }, r) : null; } catch (_) { return null; } }
-function clearRun() { try { localStorage.removeItem(SAVE_KEY); } catch (_) {} }
+// ?rush の ときは ふつうの セーブ（localStorage）には かかず、この タブの sessionStorage に しまう（さいしょは ふつうの セーブを よむ）
+const rushStore = () => RUSH_Q ? sessionStorage : null;
+function saveRun(r) { r = r || run; if (r.debug) return; try { (rushStore() || localStorage).setItem(SAVE_KEY, JSON.stringify(r)); } catch (_) {} }   // デバッグの たたかいは しまわない
+function loadRun() { try { const ss = rushStore(), raw = ss && ss.getItem(SAVE_KEY) !== null ? ss.getItem(SAVE_KEY) : localStorage.getItem(SAVE_KEY); const r = JSON.parse(raw || 'null'); return r && r.v === 2 ? Object.assign({ act: 0, coins: 0, slots: START_SLOTS }, r) : null; } catch (_) { return null; } }
+function clearRun() { try { if (rushStore()) rushStore().setItem(SAVE_KEY, 'null'); else localStorage.removeItem(SAVE_KEY); } catch (_) {} }
 
 // ===================== STATE =====================
 let mode = 'title';   // title / map / pick / playing / paused / win / lose
@@ -909,7 +911,7 @@ function finish() {
   if (kind === 'boss' && run.act < STAGES.length - 1) { stageClear(); return; }
   if (kind === 'boss') {
     clearRun(); mode = 'win';
-    try { localStorage.setItem('hiyoko-daisenso-wins', String(wins() + 1)); } catch (_) {}
+    if (!RUSH_Q) try { localStorage.setItem('hiyoko-daisenso-wins', String(wins() + 1)); } catch (_) {}
     els.winParty.innerHTML = partyHtml();
     els.winRelics.innerHTML = run.relics.map(relicIco).join('');
     showOverlay('winScreen'); sfx.clear();
