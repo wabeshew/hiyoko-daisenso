@@ -568,9 +568,10 @@ const UP_H = { kuma: [1.05, 0.1, 1], gorira: [1.13, 0.08, 0.9], raion: [0.85, 0.
 // warn びょう じめんが もりあがって（しるし）から、おしろと とりでの あいだの x の ところに foes[ステージ] が じめんから でる（DIG_T びょうで はいでる）。
 // でた てきを ぜんぶ おいかえすまで、とりでの HP は その ラインで とまる（たて。大きな こうげきでも ラインを とびこさない）。ステージ1 の 1だんめは 1かいめ だけ。
 // むずかしい モードでは おしろの じどうの コケコッコー！（ALARM）は ない
-const REIN = { at: [0.8, 0.4], warn: 2, x: 0.26, foes: [['mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'mogura', 'kitsune', 'kitsune']] };
+const REIN = { at: [0.8, 0.4], warn: 2, x: 0.26, foes: [['mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'kitsune']] };
 const DIG_T = 0.5;
-REIN.boss = ['mogura', 'mogura'];   // ボス・中ボスの たたかいでは ふえる
+// ボス・中ボスの たたかいの ぞうえん（ステージごと）。ボスの たたかいは てきが つよい（pow）ので、ライオン・ゴリラでは へらす
+REIN.boss = [['mogura', 'mogura', 'mogura', 'mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'kitsune']];
 const HAWK = [30, 27];   // タカ：むずかしい モードの ステージ2 から [はじめて でる びょう, なんびょうごと]
 const RANGED = 100;      // とどく きょりが これ いじょうの なかま（まめぴよ・カウボーイぴよ・むらさきドラゴン・おうさまぴよ）は タカに あたる
 const isRanged = k => UNITS[k].range >= RANGED;
@@ -1576,7 +1577,7 @@ function reinCut(n) {
   const R = G.rein, b = G.foe, line = R.left[0];
   if (R.on) return b.hp;
   if (line == null || b.hp - n > b.max * line) return Math.max(0, b.hp - n);
-  R.left.shift(); R.on = { t: 0, n: 0, queue: REIN.foes[run ? run.act : 0].concat(G.st.boss ? REIN.boss : []) }; sfx.alert();
+  R.left.shift(); R.on = { t: 0, n: 0, queue: (G.st.boss ? REIN.boss : REIN.foes)[run ? run.act : 0].slice() }; sfx.alert();
   const seen = run && (run.seen || (run.seen = {}));
   if (seen && !seen.rein) { seen.rein = 1; banner('うしろから てきが くるよ！', 'じめんが もりあがったら なかまを だそう。とりでは たてで まもられるよ'); }
   else banner('うしろから くるよ！');   // じめんの しるしが 画面の そとでも わかる ように まいかい（ミニマップにも しるし）
