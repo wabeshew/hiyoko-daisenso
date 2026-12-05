@@ -631,7 +631,7 @@ console.log('ok  見せ場の 演出');
   const fxN = D.G.fx.length, wf = { x: 0, t: 1, life: 1, hit: new Set() }; D.waveHit(wf);
   assert.ok(ws.every(e => e.st === 'gone' && Math.abs(e.frz - D.WAVE_FRZ.t) < 1e-9), '波で おいかえした ざこが とまらない');
   assert.ok(Math.abs(D.stopT - D.STOP.cannon) < 1e-9, '波の さいしょの 止め: ' + D.stopT);
-  assert.ok(D.G.fx.slice(fxN).some(f => f.k === 'stars' && f.ps.length === D.WAVE_FRZ.stars), '波で おいかえした ときの 星');
+  assert.deepStrictEqual(D.G.fx.slice(fxN).filter(f => f.k === 'stars').map(f => f.ps.length), [D.WAVE_FRZ.stars], '波で おいかえした ときの 星（ふつうの 星と かさならない・gap の なかは 1かい）');
   const y0 = ws[0].x; for (let i = 0; i < 3; i++) D.update(1 / 30);   // とめて いる あいだは とんで いかない
   assert.strictEqual(ws[0].x, y0, '波で おいかえした ざこが すぐ とんだ');
   const w4 = D.spawn('foe', 'hebi', 0, 400); D.waveHit(wf); assert.ok(w4.frz > 0, 'あとから きた てきも とまる');
@@ -639,6 +639,15 @@ console.log('ok  見せ場の 演出');
   const bk = D.spawn('foe', 'kuma', 0, 300); bk.boss = true; bk.hp = 50;
   D.waveHit({ x: 0, t: 1, life: 1, hit: new Set() });
   assert.ok(bk.st === 'gone' && !(bk.frz > 0) && Math.abs(D.stopT - D.STOP.boss) < 1e-9, 'ボスを 波で おいかえした ときの 止めが かわった');
+  // Sol の レビュー：さきの 波の 止めが ボスの KO に のこらない・おしろの じどうの 波の 止めは まえの まま
+  D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { piyo: 1 } }); D.G.waves.length = 0;
+  const bk2 = D.spawn('foe', 'kuma', 0, 300); bk2.boss = true; bk2.hp = 150;
+  D.waveHit({ x: 0, t: 1, life: 1, hit: new Set() }); assert.ok(bk2.frz > 0 && bk2.st !== 'gone');
+  D.damage(bk2, 999); assert.ok(bk2.st === 'gone' && !(bk2.frz > 0), 'さきの 波の 止めで KO した ボスが とばない');
+  D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.waves.length = 0; D.update(1 / 30);
+  D.spawn('foe', 'hebi', 0, 300); D.G.fireT = -9;
+  D.waveHit({ x: 0, t: 1, life: 1, hit: new Set(), auto: true });
+  assert.ok(Math.abs(D.stopT - D.STOP.cannonAuto) < 1e-9, 'じどうの 波の 止めが かわった: ' + D.stopT);
   ({ a, o } = duel('piyo', 'zou')); o.hp = o.max * 2 / 3 + 1;
   D.G.quakes.push({ x0: 330, x: 330, dir: 1, side: 'ally', dmg: 70, hit: new Set(), t: 0 }); D.update(1 / 30);
   assert.ok(o.st === 'kb' && o.kbV * 0.45 > D.KB_DIST[0] + 20, 'しょうげきはで ふっとぶ きょりが のびない');

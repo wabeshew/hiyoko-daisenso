@@ -476,7 +476,7 @@ const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rus
 if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
 const CUTIN_T = 1.7;   // ボスの カットインの ながさ（びょう。cutin()）
 const RUSH_BAND_T = 2.5;   // ラッシュの はじまりの 帯の ながさ（びょう。drawRushBand()）
-const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.13, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
+const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.13, cannonAuto: 0.08, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
 // 見せ場の 演出（2026-12-05、オーナーの いらい。どれも 見た目だけで、たたかいの けっかは かえない）
 const WIN_T = 2.0;          // かってから カードに なるまで（G.endT。止め STOP.win を たして 2.35びょう。まけは 1.6 の まま）
 const WIN_STAR = [0.7, 0.35];   // かちの 星が でる はじめと 間（びょう）。WIN_RANK＝おしろの のこりの HP が これ いじょうで ★3・★2、ほかは ★1
@@ -1324,12 +1324,12 @@ function fireCannon() {
 }
 // うつ しゅんかん：みじかい 白い ひかり、おしろの はんどう、がめんは うつ むきと ぎゃくへ すこし ゆれる
 function cannonKick(auto) { if (!REDUCED) G.flash = { t: 0, life: 0.08, white: auto ? 0.4 : 0.8 }; G.kick = { t: 0, life: 0.35 }; }
-function wave() { G.fx.push({ k: 'wave', x: HOME_X + 20, y: GROUND - 70, t: 0, life: WAVE_T, hit: new Set() }); }
+function wave(auto) { G.fx.push({ k: 'wave', x: HOME_X + 20, y: GROUND - 70, t: 0, life: WAVE_T, hit: new Set(), auto }); }   // auto＝おしろの じどうの コケコッコー！
 // 波が とどいた てきから じゅんばんに ダメージを あたえて ふっとばす
 function waveHit(f) {
   const front = f.x + (f.t / f.life) * G.len;
   for (const e of G.ents) if (e.side === 'foe' && e.st !== 'gone' && e.x <= front && !f.hit.has(e)) {
-    if (!f.hit.size) { if (!(G.t - G.fireT < 0.15)) hitstop(STOP.cannon); shake(2); }   // さいしょに あたった ときだけ とめる（ためた すぐ あとは とめない。ためと あわせて 0.5びょうを こえない）
+    if (!f.hit.size) { if (!(G.t - G.fireT < 0.15)) hitstop(f.auto ? STOP.cannonAuto : STOP.cannon); shake(2); }   // さいしょに あたった ときだけ とめる（ためた すぐ あとは とめない。ためと あわせて 0.5びょうを こえない）
     f.hit.add(e); damage(e, CANNON_DMG * G.mods.cannonDmg, null, true);   // 波は じぶんの 止め・ゆれが あるので つよい 一撃の あつかいに しない
     if (e.st !== 'gone') knock(e);
     if (e.st === 'gone' && e.boss) continue;   // ボスを おいかえした ときは defeat() の 見せ場（STOP.boss・スロー）の まま
@@ -1459,22 +1459,23 @@ function damage(o, n, by, plain) {
   if (n >= RING_DMG) G.fx.push({ k: 'ring', x: sx, y: sy, t: 0, life: 0.22, s: z });
   hitSnd();
   if (big) { bsnd('thud', 1, 'thudBig'); softShake(2); }
-  if (o.hp <= 0) { defeat(o, false, by); return; }
+  if (o.hp <= 0) { defeat(o, false, by, plain); return; }
   let crossed = false;
   while (o.kbLeft > 1 && o.hp <= o.max * (o.kbLeft - 1) / o.d.kb) { o.kbLeft--; crossed = true; }
   if (crossed) { knock(o, plain ? 0 : n); freeze(o, by, Math.max(FRZ.min, frzOf(n))); bsnd('kb'); }   // 止め → ふるえ（TREMBLE_T）→ とぶ
   else if (big) freeze(o, by, frzOf(n));
 }
 // やられた なかまは おしろへ、てきは 自分の とりでへ とんで かえっていく
-function defeat(o, quiet, by) {
+function defeat(o, quiet, by, wave) {   // wave＝コケコッコー！の 波（星と 止めは waveHit() が だす）
   o.st = 'gone'; o.up = false; o.vx = -o.dir * 150; o.vy = -320; o.oy = 0; o.fade = 1; o.spin = 0;
   if (quiet) return;
   bsnd('pop');   // まとめて おいかえしても おなじ 音が かさなって 大きく ならないように
   if (o.side === 'foe' && !o.boss) {   // ざこを おいかえした：2たい ちょっと とめて、ちいさな 星と けむり（つづけて おいかえしても ふえすぎない ように 間を あける）
     freeze(o, by, FRZ.defeat);
-    if (every('poof', 0.1)) { const y = feetY(o) - o.d.h * o.s * 0.5; stars(o.x, y, 5); boom(o.x, GROUND + o.z, 26, 3, 0.8); }
+    if (!wave && every('poof', 0.1)) { const y = feetY(o) - o.d.h * o.s * 0.5; stars(o.x, y, 5); boom(o.x, GROUND + o.z, 26, 3, 0.8); }
   }
   if (o.boss) {   // ボスを おいかえした：とめて 大きな 星
+    o.frz = 0;   // さきに うけた 波の 止め（WAVE_FRZ）が のこって いても すぐ とぶ
     hitstop(STOP.boss); shake(2); bsnd('thud', 1, 'thudBig');
     stars(o.x, feetY(o) - o.d.h * o.s * 0.5, 14, true);
     // ステージの ボス：よって スロー（KO_T）・まわりが 赤い・「やっつけた！」・やっつけ音・えさぶくろが おちて なかまが よろこぶ。中ボスは もじ だけ
@@ -1500,7 +1501,7 @@ function hitBase(side, n) {
   // おしろが はんぶん・4ぶんの1を きったら、おしろが じぶんで コケコッコー！（ボタンの ためは へらない）。まもりが くずれても たてなおせる
   if (b === G.home) G.warn = 1;
   if (b === G.foe && !G.near && b.hp > 0 && b.hp <= b.max * 0.3) { G.near = true; banner('もう すこし！'); }
-  if (b === G.home && G.alarm < ALARM.length && b.hp > 0 && b.hp <= b.max * ALARM[G.alarm]) { G.alarm++; banner('おしろが あぶない！'); sfx.cannon(); wave(); cannonKick(true); }   // じどうの ときは とめない・ひかりも よわく（ながれを とめすぎない）。はんどうと ひかり だけ
+  if (b === G.home && G.alarm < ALARM.length && b.hp > 0 && b.hp <= b.max * ALARM[G.alarm]) { G.alarm++; banner('おしろが あぶない！'); sfx.cannon(); wave(true); cannonKick(true); }   // じどうの ときは とめない・ひかりも よわく（ながれを とめすぎない）。はんどうと ひかり だけ
   G.fx.push({ k: 'spark', x: side === 'ally' ? foeFace() : homeFace(), y: GROUND - 60 - Math.random() * 40, t: 0, life: 0.3 });
   if (b.hp <= 0) end(side === 'ally' ? 'win' : 'lose');
 }
