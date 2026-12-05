@@ -508,6 +508,16 @@ for (let n = 0; n < 10; n++) D.update(1 / 30);
 assert.ok(D.G.cutin && !D.G.rush, 'ボスの カットイン・こつより さきに ラッシュ');
 for (let n = 0; n < 30 * 8 && !D.G.rush; n++) D.update(1 / 30);
 assert.ok(D.G.rush && D.G.rushBand, 'ボスの こつの あとに ラッシュが はじまらない');
+// 帯の とちゅうで ボスが でたら 帯は おわる（ボスの こつを かくさない）
+D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { piyo: 1 } });
+D.G.waves.length = 0; D.G.banner = null; D.G.t = D.RUSH.at - 0.01; D.update(1 / 30);
+assert.ok(D.G.rushBand && D.G.rushBand.t < D.G.rushBand.life, 'ラッシュの 帯が でない（ボス）');
+D.G.foe.hp = D.G.foe.max * 0.69; D.update(1 / 30);
+assert.ok(D.G.cutin && D.G.bossOut, 'ボスが でない');
+while (D.G.cutin && D.G.cutin.t < D.G.cutin.life) D.update(1 / 30);
+for (let n = 0; n < 18; n++) D.update(1 / 30);
+assert.ok(D.G.banner && D.G.banner.t < D.G.banner.life, 'ボスの こつが でて いない');
+assert.ok(D.G.rushBand.t >= D.G.rushBand.life, 'ボスの こつの うえに ラッシュの 帯が のこって いる');
 console.log('ok  ラッシュタイム');
 // デバッグ：えらんだ ステージ・だん・なかまで たたかい、おわると デバッグに もどる。セーブには さわらない
 Math.random = seeded(23);

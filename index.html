@@ -945,7 +945,7 @@ function loseTip() {
   return t[Math.floor(Math.random() * t.length)][0];
 }
 // sub を わたすと 下に 小さく もう1行（はじめての てきの ひとことなど）。そのときは すこし ながく 出す
-function banner(s, sub) { G.banner = { s, sub, t: 0, life: sub ? 3.4 : 1.8 }; }
+function banner(s, sub) { G.banner = { s, sub, t: 0, life: sub ? 3.4 : 1.8 }; if (G.rushBand) G.rushBand.t = G.rushBand.life; }   // ラッシュの 帯は おわらせる（ボスの こつ などを かくさない）
 
 // ===================== RUN =====================
 // carry＝まえの ぼうけんから つれて きた なかま（Lv1）
