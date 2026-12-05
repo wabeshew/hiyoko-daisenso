@@ -551,7 +551,7 @@ const FOES = {
   kuma:      { name: 'クマ',     hp: 1200, atk: 22, range: 50,  speed: 22, rate: 2.4, kb: 3, h: 96,  col: '#8a5a3a', grain: 300, area: true, move: 'slam', icon: '🐻', tip: 'てを あげたら コケコッコー！で とめよう' },
   raion:     { name: 'ライオン', hp: 850,  atk: 17, range: 50,  speed: 30, rate: 1.8, kb: 3, h: 96,  col: '#f0a830', grain: 300, area: true, move: 'dash', icon: '🦁', tip: 'かがんだら とびだして くるよ。からぴよで とめよう' },
   // むずかしい モードだけの てき（2026-12-05、オーナーの あん）。モグラ＝うしろの ぞうえん（REIN）、タカ＝high（空たかく とんで、とおくから うてる なかま（RANGED）と コケコッコー！ しか あたらない。なかまの 上を こえて おしろへ）
-  mogura:    { name: 'モグラ',   hp: 200,  atk: 14, range: 28,  speed: 36, rate: 1.2, kb: 2, h: 50, col: '#8a6a50', grain: 50 },
+  mogura:    { name: 'モグラ',   hp: 260,  atk: 16, range: 28,  speed: 36, rate: 1.2, kb: 2, h: 50, col: '#8a6a50', grain: 50 },
   taka:      { name: 'タカ',     hp: 120,  atk: 14, range: 30,  speed: 55, rate: 1.4, kb: 1, h: 52, col: '#a0784c', grain: 60, fly: true, high: true, tip: 'とおくから うてる なかまで ねらおう！' },
   gorira:    { name: 'ゴリラ',   hp: 1300, atk: 26, range: 55,  speed: 22, rate: 2.4, kb: 4, h: 108, col: '#5a4a44', grain: 400, area: true, move: 'quake', icon: '🦍', tip: 'てを あげたら コケコッコー！で とめよう。とめないと おしろまで とどくよ' }
 };
@@ -568,8 +568,9 @@ const UP_H = { kuma: [1.05, 0.1, 1], gorira: [1.13, 0.08, 0.9], raion: [0.85, 0.
 // warn びょう じめんが もりあがって（しるし）から、おしろと とりでの あいだの x の ところに foes[ステージ] が じめんから でる（DIG_T びょうで はいでる）。
 // でた てきを ぜんぶ おいかえすまで、とりでの HP は その ラインで とまる（たて。大きな こうげきでも ラインを とびこさない）。ステージ1 の 1だんめは 1かいめ だけ。
 // むずかしい モードでは おしろの じどうの コケコッコー！（ALARM）は ない
-const REIN = { at: [0.8, 0.4], warn: 2, x: 0.26, foes: [['mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'kitsune', 'kitsune']] };
+const REIN = { at: [0.8, 0.4], warn: 2, x: 0.26, foes: [['mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'mogura', 'kitsune'], ['mogura', 'mogura', 'mogura', 'mogura', 'kitsune', 'kitsune']] };
 const DIG_T = 0.5;
+REIN.boss = ['mogura', 'mogura'];   // ボス・中ボスの たたかいでは ふえる
 const HAWK = [30, 27];   // タカ：むずかしい モードの ステージ2 から [はじめて でる びょう, なんびょうごと]
 const RANGED = 100;      // とどく きょりが これ いじょうの なかま（まめぴよ・カウボーイぴよ・むらさきドラゴン・おうさまぴよ）は タカに あたる
 const isRanged = k => UNITS[k].range >= RANGED;
@@ -1033,9 +1034,22 @@ function debugBattle(cfg) {
 // ?fx=win / cannon / boss / midboss / pinch：見せ場を すぐ ためす（?fx=win&hp=50 で おしろの HP を 50%に。星の かずが かわる）。
 // ?fx=knock / heavy / defeat / sound：ふだんの 手ごたえ（ふっとび・つよい 一撃・ざこを おいかえす・乱戦の 音）。なかまと てきが 1.2びょうごとに まんなかで ぶつかりつづける（おしろ・とりでは こわれない）。
 // デバッグの たたかい（run.debug）なので セーブ・ハート・クリア回数には さわらない。おわると もういちど
-const FX_Q = typeof location !== 'undefined' && location.search.match(/[?&]fx=(win|cannon|boss|midboss|pinch|knock|heavy|defeat|sound)\b/);
+const FX_Q = typeof location !== 'undefined' && location.search.match(/[?&]fx=(win|cannon|boss|midboss|pinch|knock|heavy|defeat|sound|mole|hawk)\b/);
 const MELEE = { knock: [['piyo', 'haya'], 'inoshishi'], heavy: [['kokko', 'shark', 'knight', 'king'], 'zou'], defeat: [['piyo', 'haya', 'kokko'], 'hebi'], sound: [['piyo', 'haya', 'mame', 'kokko', 'shark'], 'sai'] };
 function fxDemo(k) {
+  if (k === 'mole' || k === 'hawk') {   // むずかしい：mole＝はじまって すぐ ぞうえんの しるし → モグラ、hawk＝タカが ぴよの 上を こえて くる。まめぴよが ねらう（くりかえす）
+    hardSel = true;
+    debugBattle({ act: k === 'hawk' ? 1 : 0, r: 2, kind: 'fight', party: { piyo: 2, kara: 2, haya: 2, mame: 2, kokko: 2 }, free: true });
+    G.waves.length = 0;
+    if (k === 'hawk') run.seen = { taka: 1 };   // こつの バナーで タカが かくれない ように
+    G.demo = () => {
+      if (G.t < (G.demoT || 0)) return;
+      G.demoT = G.t + 8;
+      if (k === 'mole') { G.foe.hp = G.foe.max; G.rein.left = REIN.at.slice(); G.rein.on = null; hitBase('ally', G.foe.max * 0.21); }
+      else { spawn('foe', 'taka', 0, HOME_X + 330); spawn('ally', 'piyo', 0, HOME_X + 200); spawn('ally', 'mame'); }
+    };
+    return;
+  }
   if (MELEE[k]) {
     const [us, foe] = MELEE[k];
     debugBattle({ act: 0, r: 2, kind: 'fight', party: Object.fromEntries(us.map(u => [u, 1])), free: true });
@@ -1340,7 +1354,11 @@ function deploy(i) {
   if (mode !== 'playing' || G.result || inCutin()) return;
   const k = G.slots[i];
   if (!k) return;
-  if (G.grain < unitCost(k) || G.cool[k] > 0 || !spawn('ally', k)) { sfx.no(); return; }
+  if (G.grain < unitCost(k) || G.cool[k] > 0) { sfx.no(); return; }
+  // かずの 上限（MAX_SIDE）。むずかしいでは いちばん まえの なかまが おうちに かえって いれかわる（とりでの たての まえに たまった なかまで ボタンが きかなく ならない ように）
+  let ok = spawn('ally', k);
+  if (!ok && G.hard) { const f = G.ents.filter(e => e.side === 'ally' && e.st !== 'gone').sort((a, b) => b.x - a.x)[0]; if (f) { defeat(f, true); ok = spawn('ally', k); } }
+  if (!ok) { sfx.no(); if (every('full', 1)) pop('なかまが いっぱい！', homeFace() + 30, GROUND - 120); return; }
   G.grain -= unitCost(k); G.cool[k] = unitCd(k); G.deployed++; sfx.deploy();
 }
 function upgradePurse() {
@@ -1551,7 +1569,7 @@ function reinCut(n) {
   const R = G.rein, b = G.foe, line = R.left[0];
   if (R.on) return b.hp;
   if (line == null || b.hp - n > b.max * line) return Math.max(0, b.hp - n);
-  R.left.shift(); R.on = { t: 0, n: 0, queue: REIN.foes[G.info && run ? run.act : 0].slice() }; sfx.alert();
+  R.left.shift(); R.on = { t: 0, n: 0, queue: REIN.foes[run ? run.act : 0].concat(G.st.boss ? REIN.boss : []) }; sfx.alert();
   const seen = run && (run.seen || (run.seen = {}));
   if (seen && !seen.rein) { seen.rein = 1; banner('うしろから てきが くるよ！', 'じめんが もりあがったら なかまを だそう。とりでは たてで まもられるよ'); }
   return Math.min(b.hp, b.max * line);

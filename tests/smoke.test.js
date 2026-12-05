@@ -764,7 +764,7 @@ assert.strictEqual(D.loadRun().hearts, 3, 'フラグなしで つづきから �
 console.log('ok  ?rush と セーブ');
 // ?fx=… で 見せ場を すぐ ためせる。ふつうの セーブ・クリア回数は かわらない
 D.newRun(); D.run.coins = 178; D.openMap();   // セーブ ありで ひらく
-for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch', 'knock', 'heavy', 'defeat', 'sound']) {
+for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch', 'knock', 'heavy', 'defeat', 'sound', 'mole', 'hawk']) {
   const before = JSON.stringify(store);
   global.location = { search: '?fx=' + k };
   new Function(js)();
@@ -775,7 +775,7 @@ for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch', 'knock', 'heavy', 
   if (k === 'cannon') F.fireCannon();
   for (let n = 0; n < 30 * 12; n++) {
     F.update(1 / 30); if (n % 5 === 0) F.draw();
-    for (const e of F.G.ents) { seen.kb = seen.kb || e.st === 'kb'; seen.frz = seen.frz || e.frz > 0; seen.gone = seen.gone || (e.side === 'foe' && e.st === 'gone'); }
+    for (const e of F.G.ents) { seen.rein = seen.rein || !!e.rein; seen.hawk = seen.hawk || e.type === 'taka'; seen.kb = seen.kb || e.st === 'kb'; seen.frz = seen.frz || e.frz > 0; seen.gone = seen.gone || (e.side === 'foe' && e.st === 'gone'); }
     seen.ko = seen.ko || !!F.G.ko; seen.win = seen.win || F.G.result === 'win'; seen.pinch = seen.pinch || F.pinch();
   }
   if (k === 'win') assert.ok(seen.win, '?fx=win で かたない');
@@ -783,6 +783,8 @@ for (const k of ['win', 'cannon', 'boss', 'midboss', 'pinch', 'knock', 'heavy', 
   if (k === 'pinch') assert.ok(seen.pinch && F.G.result !== 'lose', '?fx=pinch');
   if (k === 'cannon') assert.ok(F.G.cannon === F.G.cannonCd, '?fx=cannon で コケコッコー！が たまらない');
   if (['knock', 'heavy', 'defeat', 'sound'].includes(k)) assert.ok(seen.kb && seen.frz && (k !== 'defeat' || seen.gone) && !F.G.result, '?fx=' + k + ' で ぶつからない: ' + JSON.stringify(seen));
+  if (k === 'mole') assert.ok(seen.rein && F.G.hard, '?fx=mole で ぞうえんが でない');
+  if (k === 'hawk') assert.ok(seen.hawk && F.G.hard, '?fx=hawk で タカが でない');
   F.newRun(); F.openMap();   // おやすみ → タイトル → はじめから（1. ?fx の なかの ぼうけんも ふつうの セーブには かかない）
   assert.strictEqual(JSON.stringify(store), before, '?fx=' + k + ' で セーブが かわった');
 }
@@ -846,6 +848,21 @@ assert.ok(hawk.hp < hp0, 'まめぴよの まめが タカに あたらない');
 const hp1 = hawk.hp; D.G.cannon = D.G.cannonCd; D.fireCannon(); for (let n = 0; n < 45; n++) D.update(1 / 30);
 assert.ok(hawk.hp < hp1 || hawk.st === 'gone', 'コケコッコー！が タカに あたらない');
 console.log('ok  むずかしい：タカ');
+// むずかしい：なかまが 30人の ときに だすと、いちばん まえの なかまが おうちに かえって いれかわる（ふつうは だせない）
+for (const hard of [true, false]) {
+  D.hardSel = hard;
+  D.debugBattle({ act: 0, r: 2, kind: 'fight', party: { piyo: 1 }, free: true });
+  D.G.waves.length = 0;
+  for (let i = 0; i < 30; i++) D.spawn('ally', 'piyo', 0, 200 + i * 10);
+  const front = D.G.ents.find(e => e.x === 490), n0 = D.G.deployed;
+  D.deploy(0);
+  const alive = D.G.ents.filter(e => e.side === 'ally' && e.st !== 'gone').length;
+  assert.strictEqual(alive, 30);
+  assert.strictEqual(D.G.deployed - n0, hard ? 1 : 0, 'なかまが いっぱいの ときの だしかたが おかしい hard=' + hard);
+  assert.strictEqual(front.st === 'gone', hard, 'いちばん まえの なかまが かえらない hard=' + hard);
+}
+D.hardSel = true;
+console.log('ok  むずかしい：なかまが いっぱいの ときは いれかわる');
 // とおくから うてる なかまが いなければ、なかまの こうほに かならず 1人 でる
 for (let s = 1; s <= 40; s++) {
   Math.random = seeded(s * 31);
