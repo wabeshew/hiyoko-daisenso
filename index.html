@@ -475,6 +475,7 @@ const RUSH = { at: 90, grain: 1.5, cannon: 1.5, foe: 1.25 };
 const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rush(?:=(\d+))?(?:&|$)/);
 if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
 const CUTIN_T = 1.7;   // ボスの カットインの ながさ（びょう。cutin()）
+const RUSH_BAND_T = 2.5;   // ラッシュの はじまりの 帯の ながさ（びょう。drawRushBand()）
 const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.08, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
 // がめんの ゆれ：1＝小（たてだけ）、2＝中、3＝大。t＝びょう、a＝はば（せかいの px）
 const SHAKE = [null, { t: 0.18, a: 2, x: false }, { t: 0.3, a: 4, x: true }, { t: 0.6, a: 7, x: true }];
@@ -834,7 +835,7 @@ function newBattle(st, info) {
     home: { hp, max: hp, hit: 0 }, foe: { hp: st.base, max: st.base, hit: 0 },
     waves: st.waves.map(([type, first, every]) => ({ type, next: first, every })),
     gun: st.gun ? { next: st.gun[0], every: st.gun[1], warned: false, kick: 0 } : null, lobs: [], quakes: [], drops: 0, dropPoor: 0,
-    bossOut: false, rush: false, alarm: 0, near: false, warn: 0, capT: 0, idleC: 0, result: null, endT: 0, banner: null, deployed: 0, deco: makeDeco(st, (info ? info.r : 0) * 977 + 13),
+    bossOut: false, rush: false, rushBand: null, alarm: 0, near: false, warn: 0, capT: 0, idleC: 0, result: null, endT: 0, banner: null, deployed: 0, deco: makeDeco(st, (info ? info.r : 0) * 977 + 13),
     slots: UNIT_ORDER.filter(k => run && run.party[k])   // ボタンに ならべる なかま
   };
   stopT = 0;
@@ -1478,7 +1479,7 @@ function update(dt) {
   if (G.cannon < G.cannonCd) { G.cannon = Math.min(G.cannonCd, G.cannon + rk('cannon') * dt); if (G.cannon === G.cannonCd) sfx.ready(); }
   if (!G.result) {
     if (!G.rush && G.t >= RUSH.at && !(G.banner && G.banner.t < G.banner.life)) {   // ほかの バナー（ボスの こつ など）が きえてから
-      G.rush = true; banner('ラッシュ タイム！', 'えさと コケコッコー！が はやく たまるよ'); sfx.alert(); shake(1);
+      G.rush = true; G.rushBand = { t: 0, life: RUSH_BAND_T }; sfx.alert(); shake(1);   // あそびは とめない（ボスの カットインと ちがう）
     }
     if (G.gun) fortGun(dt);
     for (const w of G.waves) if (G.t >= w.next) {
@@ -1512,6 +1513,7 @@ function update(dt) {
   for (const f of G.fx) { f.t += dt; if (f.k === 'wave' && !G.result) waveHit(f); }
   G.fx = G.fx.filter(f => f.t < f.life);
   if (G.banner) G.banner.t += dt;
+  if (G.rushBand) G.rushBand.t += dt;
   G.home.hit = Math.max(0, G.home.hit - dt); G.foe.hit = Math.max(0, G.foe.hit - dt);
   updateCamera(dt);
   if (G.result && (G.endT -= dt) <= 0) finish();
@@ -2153,7 +2155,42 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
+  if (G.rushBand && G.rushBand.t < G.rushBand.life) drawRushBand(G.rushBand);
   if (inCutin()) drawCutin(G.cutin);
+}
+// ラッシュの はじまりの 帯：ほそい オレンジの 帯が みぎから はいって まんなかで とまり、ひだりへ ぬける。あそびは とめない
+const rushTag = () => 'えさ×' + RUSH.grain;
+function drawRushBand(c) {
+  const t = c.t, bh = clamp(H * 0.15, 44, 90), z = bh / 60, cy = Math.max(H * 0.3, 90 + bh / 2);   // HP の バーと 「ラッシュ タイム」の 下
+  const inK = 1 - (1 - clamp(t / 0.35, 0, 1)) ** 3, out = clamp((t - c.life + 0.4) / 0.4, 0, 1) ** 2;
+  const x = REDUCED ? 0 : (1 - inK) * W - out * W;
+  ctx.save();
+  ctx.globalAlpha = REDUCED ? Math.min(clamp(t / 0.2, 0, 1), clamp((c.life - t) / 0.3, 0, 1)) : 1;
+  ctx.translate(x, cy);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, -bh / 2 - 4 * z, W, bh + 8 * z);   // 白い ふち
+  const g = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
+  g.addColorStop(0, '#ffb02e'); g.addColorStop(0.55, '#ff6a1a'); g.addColorStop(1, '#e8361a');
+  ctx.fillStyle = g; ctx.fillRect(0, -bh / 2, W, bh);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';   // ひだりへ はしる すじ
+  for (let i = 0; i < 10; i++) {
+    const h = (i * 0.618) % 1, len = W * (0.1 + 0.15 * ((i * 0.382) % 1)), y = (h - 0.5) * bh * 0.85;
+    const lx = ((h * 3000 - t * 900) % (W + len) + W + len) % (W + len) - len;
+    ctx.fillRect(lx, y - 1.2 * z, len, 2.4 * z);
+  }
+  const tag = rushTag(), wid = f => {   // もじと ふだを あわせた はば
+    ctx.font = '900 ' + Math.round(f) + 'px ' + FONT; const tw = ctx.measureText('ラッシュ タイム！').width;
+    ctx.font = '900 ' + Math.round(f * 0.55) + 'px ' + FONT; const pw = ctx.measureText(tag).width + f * 0.6;
+    return [tw, pw, tw + f * 0.4 + pw];
+  };
+  let fs = bh * 0.5;
+  fs = Math.min(fs, fs * (W - 32) / wid(fs)[2]);   // せまい がめんでも はみださない
+  const [tw, pw, all] = wid(fs), ts = fs * 0.55, ph = ts * 1.6, tx = W / 2 - all / 2 + tw / 2;
+  txt('ラッシュ タイム！', tx, 0, fs, '#ffd42a', '#1e120a', '#fff');
+  const px = tx + tw / 2 + fs * 0.4;   // よこに ちいさな 白い ふだ
+  ctx.fillStyle = '#fff'; rrect(px, -ph / 2, pw, ph, ph / 2); ctx.fill();
+  ctx.strokeStyle = '#1e120a'; ctx.lineWidth = 2 * z; ctx.stroke();
+  txt(tag, px + pw / 2, 1, ts, '#e8361a');
+  ctx.restore();
 }
 // ボスの カットイン（cutin()）。はいる 0.22びょう → とまる → さいごの 0.3びょうで ひだりへ はける
 function drawCutin(c) {

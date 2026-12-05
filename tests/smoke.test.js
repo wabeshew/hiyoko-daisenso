@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,RUSH,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,RUSH,GUN,FLOORS,COLS,RELICS,UNITS,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -485,8 +485,19 @@ assert.ok(!D.G.rush, 'はやすぎる ラッシュ');
 const rBefore = rushRate();
 for (let n = 0; n < 60 && !D.G.rush; n++) { D.G.ents.length = 0; D.update(1 / 30); }
 assert.ok(D.G.rush, 'ラッシュが はじまらない');
-assert.strictEqual(D.G.banner.s, 'ラッシュ タイム！');
-D.G.banner = null; D.update(1 / 30);
+// はじまりは オレンジの 帯。あそびは とめない（時間・えさ・なかまを だす のは そのまま）。ふだの ばいりつは RUSH から
+assert.ok(D.G.rushBand && D.G.rushBand.t < D.G.rushBand.life, 'ラッシュの 帯が でない');
+assert.ok(!D.G.banner || D.G.banner.s !== 'ラッシュ タイム！', 'ラッシュで もじだけの バナーが でた');
+assert.strictEqual(D.rushTag(), 'えさ×1.5');
+{
+  const t0 = D.G.t, b0 = D.G.rushBand.t; D.G.grain = 0; D.G.cool = {};
+  D.update(1 / 30); D.draw();
+  assert.ok(D.G.t > t0 && D.G.rushBand.t > b0 && D.G.grain > 0, '帯の あいだに あそびが とまった');
+  D.G.grain = 1e4; const n0 = D.G.ents.length; D.deploy(0);
+  assert.ok(D.G.ents.length > n0, '帯の あいだに なかまを だせない');
+  for (let n = 0; n < 30 * 3; n++) { D.G.ents.length = 0; D.update(1 / 30); if (n % 10 === 0) D.draw(); }
+  assert.ok(D.G.rushBand.t >= D.G.rushBand.life, '帯が きえない');
+}
 const rAfter = rushRate();
 ['えさ', 'コケコッコー！'].forEach((n, i) => assert.ok(Math.abs(rAfter[i] / rBefore[i] - D.RUSH[i ? 'cannon' : 'grain']) < 1e-6, n + 'が はやく ならない: ' + rBefore[i] + "→" + rAfter[i]));
 assert.ok(Math.abs(rBefore[2] / rAfter[2] - D.RUSH.foe) < 1e-6, 'てきが はやく でない: ' + rBefore[2] + "→" + rAfter[2]);
@@ -496,7 +507,7 @@ D.G.waves.length = 0; D.G.t = D.RUSH.at - 0.1; D.G.foe.hp = D.G.foe.max * 0.6;
 for (let n = 0; n < 10; n++) D.update(1 / 30);
 assert.ok(D.G.cutin && !D.G.rush, 'ボスの カットイン・こつより さきに ラッシュ');
 for (let n = 0; n < 30 * 8 && !D.G.rush; n++) D.update(1 / 30);
-assert.ok(D.G.rush && D.G.banner.s === 'ラッシュ タイム！', 'ボスの こつの あとに ラッシュが はじまらない');
+assert.ok(D.G.rush && D.G.rushBand, 'ボスの こつの あとに ラッシュが はじまらない');
 console.log('ok  ラッシュタイム');
 // デバッグ：えらんだ ステージ・だん・なかまで たたかい、おわると デバッグに もどる。セーブには さわらない
 Math.random = seeded(23);
