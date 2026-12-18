@@ -87,7 +87,7 @@ function fight(strat) {
   for (let n = 0; n < 90 && D.mode === 'playing'; n++) { D.update(dt); D.draw(); }
 }
 // ふつうの 7さいの あそびかた：0.7びょうごとに ボタンを おす。ひかっている（だせる）ボタンを よく おし、
-// えさばこと コケコッコー！も ときどき つかう（バランスは この あそびかたで きめた。CLAUDE.md の バランス を 見る）
+// えさばこと コケコッコー！も ときどき つかう（バランスは この あそびかたで きめた。docs/balance.md を 見る）
 function kid() {
   const G = D.G;
   G._k = (G._k || 0) + 1 / 30;
