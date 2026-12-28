@@ -929,6 +929,7 @@ function startBattle(node, kind) {
 function playBattle(st, info) {
   const kind = info.kind;
   newBattle(st, info);
+  queueWarm(warmPlan(st, kind, run.party, run.act), true);
   mode = 'playing'; showOverlay(null);
   setupUnitButtons();
   stageLabel();
@@ -1347,6 +1348,7 @@ function openMap() {
     return '<button class="' + cls + '" type="button" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + 'px">' + nodeIcon(t) + '</button>';
   };
   els.mapBox.innerHTML = '<div class="mapin" style="height:' + full + 'px">' + svg + nodes.map((n, i) => btn(i)).join('') + btn('boss') + '</div>';
+  queueWarm(warmMap(), true);
   showOverlay('mapScreen');
   // いま すすめる マスが 下の ほうに 見えるように スクロール
   const ys = nav.map(i => pos(i).y);
@@ -1355,6 +1357,15 @@ function openMap() {
 
 // ===================== ENTITIES =====================
 // at＝でる ところ（たいほうで おちて きた てき）。ふだんは おしろ・とりでの まえ
+const BOSS_SCALE = 1.3;
+const UNIT_RIM = 1.8, BASE_H = 150, BASE_RIM = 2.5, KOKE_RIM = 4, CUTIN_RIM = 8;
+const unitScale = lv => 1 + (lv - 1) * 0.1;
+const lobH = () => FOES[GUN.foe].h * 0.9;
+const kokeBh = () => clamp(H * 0.15, 44, 90);
+const kokeImgH = bh => bh * 1.55;
+const cutinBh = () => clamp(Math.min(W, H) * 0.42, 110, 230);
+const cutinImgH = bh => bh * 2.2;
+const poseH = (k, d, s, kind) => d.h * s * (kind === 'up' ? UP_H[k][0] : kind === 'atk' ? ATK_H[k] : 1);
 function spawn(side, type, mul, at) {
   let n = 0;
   for (const e of G.ents) if (e.side === side && e.st !== 'gone') n++;
@@ -1362,7 +1373,7 @@ function spawn(side, type, mul, at) {
   const ally = side === 'ally', d = ally ? UNITS[type] : FOES[type], boss = !!mul, m = G.mods;
   const lv = ally ? run.party[type] : 1, k = ally ? LV_MUL[lv] : 1;   // なかまは レベルと レリックで つよく なる
   const e = {
-    side, type, d, boss, dir: ally ? 1 : -1, x: at ?? (ally ? homeFace() + 6 : foeFace() - 6), z: rnd(-5, 9), s: boss ? 1.3 : 1 + (lv - 1) * 0.1,
+    side, type, d, boss, dir: ally ? 1 : -1, x: at ?? (ally ? homeFace() + 6 : foeFace() - 6), z: rnd(-5, 9), s: boss ? BOSS_SCALE : unitScale(lv),
     max: d.hp * (mul || 1) * k * (ally ? m.hp : G.st.pow || 1), atk: d.atk * (boss ? 1.5 : 1) * k * (ally ? m.atk : G.st.pow || 1), speed: d.speed * (ally ? m.speed : 1),
     kbLeft: d.kb, st: 'walk', cd: 0, t: rnd(0, 9), hit: 0, lunge: 0, kbT: 0, hits: 0, up: false   // hits＝こうげきした かず、up＝大わざの まえで てを あげて いる
   };
@@ -1931,7 +1942,7 @@ function sticker(im, p) {
   const cache = im.stk || (im.stk = {});
   if (!cache[p]) {
     const c = document.createElement('canvas'), w = tinted(im, '#fff');
-    c.width = im.naturalWidth + p * 2; c.height = im.naturalHeight + p * 2;
+    c.width = c.naturalWidth = im.naturalWidth + p * 2; c.height = c.naturalHeight = im.naturalHeight + p * 2;
     const g = c.getContext('2d');
     for (let i = 0; i < 16; i++) { const a = i * TAU / 16; g.drawImage(w, p + Math.cos(a) * p, p + Math.sin(a) * p); }
     g.drawImage(im, p, p);
@@ -1939,16 +1950,20 @@ function sticker(im, p) {
   }
   return cache[p];
 }
+function stkOf(im, h, rim, white) {
+  const k = h / im.naturalHeight, p = Math.max(2, Math.round(rim / k)), sk = sticker(im, p);
+  return [white ? tinted(sk, '#fff') : sk, k, p];
+}
 // 足もとを (0,0) に して 高さ h で 描く。白い ふちは 描いた 先で rim の 太さ（どの キャラも おなじ）
-function drawStk(g, im, h, rim) {
-  const k = h / im.naturalHeight, p = Math.max(2, Math.round(rim / k)), sk = sticker(im, p), w = im.naturalWidth * k;
+function drawStk(g, im, h, rim, white) {
+  const [sk, k, p] = stkOf(im, h, rim, white), w = im.naturalWidth * k;
   g.drawImage(sk, -w / 2 - p * k, -h - p * k, sk.width * k, sk.height * k);
   return w;
 }
 // drawStk() を n本の 帯に 切って、帯ごとに ずらして 描く（ぴよドラの drawWarped と おなじ やりかた）。
 // cols＝たての 帯（よこに ならぶ）。off(u)＝帯の いち u（0〜1、上か 左から）での ずれ（描いた 先の px、帯の むきと 直角）
-function drawStrips(g, im, h, rim, cols, off) {
-  const k = h / im.naturalHeight, p = Math.max(2, Math.round(rim / k)), sk = sticker(im, p), w = im.naturalWidth * k, n = cols ? 28 : 14;   // たての 帯は こまかく（ふちが ギザギザに ならない ように）
+function drawStrips(g, im, h, rim, cols, off, white) {
+  const [sk, k, p] = stkOf(im, h, rim, white), w = im.naturalWidth * k, n = cols ? 28 : 14;   // たての 帯は こまかく（ふちが ギザギザに ならない ように）
   const x0 = -w / 2 - p * k, y0 = -h - p * k, W = sk.width, H = sk.height;
   for (let i = 0; i < n; i++) {
     const d = off((i + 0.5) / n);
@@ -1956,6 +1971,68 @@ function drawStrips(g, im, h, rim, cols, off) {
     else { const sh = H / n; g.drawImage(sk, 0, i * sh, W, sh + 1, x0 + d, y0 + i * sh * k, W * k, (sh + 1) * k); }
   }
   return w;
+}
+// 絵の 先づくり：ふちつきの 写しと 白い 写しを 1コマに 1まい ずつ 作って、てきが でた しゅんかんに とまらない ように する
+let warmQ = [];
+function warmEnt(out, seen, k, d, s) {
+  const add = (name, h, rim, white) => {
+    const key = name + '|' + h.toFixed(2) + '|' + rim + '|' + (white ? 1 : 0);
+    if (!seen.has(key)) { seen.add(key); out.push({ k: name, h, rim, white }); }
+  };
+  const addBoth = (name, h) => { add(name, h, UNIT_RIM, false); add(name, h, UNIT_RIM, true); };
+  addBoth(k, poseH(k, d, s));
+  if (ATK_H[k]) addBoth(k + '_atk', poseH(k, d, s, 'atk'));
+  if (UP_H[k]) addBoth(k + '_up', poseH(k, d, s, 'up'));
+}
+function warmPlan(st, kind, party, act) {
+  const out = [], seen = new Set();
+  const add = (name, h, rim, white) => {
+    const key = name + '|' + h.toFixed(2) + '|' + rim + '|' + (white ? 1 : 0);
+    if (!seen.has(key)) { seen.add(key); out.push({ k: name, h, rim, white }); }
+  };
+  add('shiro', BASE_H, BASE_RIM, false);
+  add(st.gun ? 'toride_taiho' : 'toride', BASE_H, BASE_RIM, false);
+  add(SPRITES.kokko_atk ? 'kokko_atk' : 'kokko', kokeImgH(kokeBh()), KOKE_RIM, false);
+  for (const k in party) if (party[k] && UNITS[k]) warmEnt(out, seen, k, UNITS[k], unitScale(party[k]));
+  for (const w of st.waves) if (FOES[w[0]]) warmEnt(out, seen, w[0], FOES[w[0]], 1);
+  if (st.boss && FOES[st.boss[0]]) {
+    const bk = st.boss[0];
+    warmEnt(out, seen, bk, FOES[bk], BOSS_SCALE);
+    if (kind === 'boss') add(SPRITES[bk + '_atk'] ? bk + '_atk' : bk, cutinImgH(cutinBh()), CUTIN_RIM, false);
+  }
+  if (st.rein) for (const fk of (st.boss ? REIN.boss : REIN.foes)[act || 0]) if (FOES[fk]) warmEnt(out, seen, fk, FOES[fk], 1);
+  if (st.gun && FOES[GUN.foe]) { warmEnt(out, seen, GUN.foe, FOES[GUN.foe], 1); add(GUN.foe, lobH(), UNIT_RIM, false); }
+  return out;
+}
+function warmMap() {
+  const out = [], seen = new Set();
+  for (const n of nextNodes()) {
+    const kind = n === 'boss' ? 'boss' : run.map.nodes[n].t;
+    if (kind !== 'fight' && kind !== 'elite' && kind !== 'boss') continue;
+    const r = n === 'boss' ? FLOORS : run.map.nodes[n].r;
+    for (const it of warmPlan(battleDef(r, kind, run.act, run.hard), kind, run.party, run.act)) {
+      const key = it.k + '|' + it.h.toFixed(2) + '|' + it.rim + '|' + (it.white ? 1 : 0);
+      if (!seen.has(key)) { seen.add(key); out.push(it); }
+    }
+  }
+  return out;
+}
+function queueWarm(list, reset) { if (reset) warmQ = list.slice(); else warmQ.push(...list); }
+function warmStep() {
+  while (warmQ.length) {
+    const it = warmQ.shift(), im = sprite(it.k);
+    if (!im) continue;
+    const p = Math.max(2, Math.round(it.rim / (it.h / im.naturalHeight)));
+    if (it.white) {
+      if (!(im.stk && im.stk[p])) { sticker(im, p); warmQ.unshift(it); return; }
+      if (im.stk[p].tints && im.stk[p].tints['#fff']) continue;
+      tinted(im.stk[p], '#fff');
+      return;
+    }
+    if (im.stk && im.stk[p]) continue;
+    sticker(im, p);
+    return;
+  }
 }
 // けしきの 絵の いちばん 上（そら）と いちばん 下（くさ）の 色。絵の そとを この 色で ぬって つなぐ
 function edgeColors(im) {
@@ -2078,25 +2155,28 @@ function drawHouse(h, foe) {
   ctx.fillStyle = '#7a4a2a'; rrect(-w * 0.14, -h * 0.34, w * 0.28, h * 0.34, 6); ctx.fill(); ctx.stroke();
 }
 function drawBase(foe) {
-  const b = foe ? G.foe : G.home, x = foe ? G.len - HOME_X : HOME_X, y = GROUND + 10, h = 150, gun = foe && G.gun;
-  const im = (gun && sprite('toride_taiho')) || sprite(foe ? 'toride' : 'shiro');   // ステージ3 の とりでは たいほうを くみこんだ 絵
+  const b = foe ? G.foe : G.home, x = foe ? G.len - HOME_X : HOME_X, y = GROUND + 10, h = BASE_H, gun = foe && G.gun;
+  const off = x < G.cam - 160 || x > G.cam + viewW() + 160;
+  const im = !off && ((gun && sprite('toride_taiho')) || sprite(foe ? 'toride' : 'shiro'));   // ステージ3 の とりでは たいほうを くみこんだ 絵
   // こわれたら ぐらっと ゆれて、こきざみに ゆれながら まっすぐ じめんに しずむ。じめんからは すなけむりが もくもく あがる（dust()）。
   // tt＝こわれてからの びょう（とめて いる あいだは G.t が すすまないので まつ）
   const tt = b.down == null ? -1 : G.t - b.down, f = tt < 0 ? -1 : clamp(tt / FALL_T, 0, 1), sink = f > 0.1 ? ((f - 0.1) / 0.9) ** 1.2 : 0;
-  if (sink < 1) shadow(x, y, h * 0.42 * (1 - sink), 8 * (1 - sink));
-  ctx.save();
-  if (f >= 0) { ctx.beginPath(); ctx.rect(x - 200, y - 400, 400, 400); ctx.clip(); }   // じめんより 下は 見せない
-  const wob = (f >= 0 && f < 1 && !REDUCED ? Math.sin(G.t * 60) * (f < 0.1 ? 3.5 : 2.5) : 0) + (b.hit > 0 ? Math.sin(G.t * 90) * 2 : 0) + (gun && gunWarn() ? Math.sin(G.t * 40) * 1.5 : 0);
-  ctx.translate(x + wob - (foe ? 0 : kickK() * 12), y + sink * h * 1.05);
-  if (!foe && kickK()) ctx.scale(1 - kickK() * 0.1, 1 + kickK() * 0.06);   // コケコッコー！の はんどう：うしろへ ぐっと さがって もどる
-  let w = h * 0.9;
-  if (im) {
-    w = drawStk(ctx, im, h, 2.5);
-    if (b.hit > 0) { ctx.globalAlpha = 0.5; ctx.drawImage(tinted(im, '#fff'), -w / 2, -h, w, h); ctx.globalAlpha = 1; }
-  } else drawHouse(h, foe);
-  if (gun) drawGun(im === sprite('toride_taiho') ? im : null, w, h);   // とりでと いっしょに ゆれて しずむ
-  ctx.restore();
-  b.w = w;   // drawDust が つかう
+  if (!off) {
+    if (sink < 1) shadow(x, y, h * 0.42 * (1 - sink), 8 * (1 - sink));
+    ctx.save();
+    if (f >= 0) { ctx.beginPath(); ctx.rect(x - 200, y - 400, 400, 400); ctx.clip(); }   // じめんより 下は 見せない
+    const wob = (f >= 0 && f < 1 && !REDUCED ? Math.sin(G.t * 60) * (f < 0.1 ? 3.5 : 2.5) : 0) + (b.hit > 0 ? Math.sin(G.t * 90) * 2 : 0) + (gun && gunWarn() ? Math.sin(G.t * 40) * 1.5 : 0);
+    ctx.translate(x + wob - (foe ? 0 : kickK() * 12), y + sink * h * 1.05);
+    if (!foe && kickK()) ctx.scale(1 - kickK() * 0.1, 1 + kickK() * 0.06);   // コケコッコー！の はんどう：うしろへ ぐっと さがって もどる
+    let w = h * 0.9;
+    if (im) {
+      w = drawStk(ctx, im, h, BASE_RIM);
+      if (b.hit > 0) { ctx.globalAlpha = 0.5; ctx.drawImage(tinted(im, '#fff'), -w / 2, -h, w, h); ctx.globalAlpha = 1; }
+    } else drawHouse(h, foe);
+    if (gun) drawGun(im === sprite('toride_taiho') ? im : null, w, h);   // とりでと いっしょに ゆれて しずむ
+    ctx.restore();
+    b.w = w;   // drawDust が つかう
+  }
   if (f >= 0) return;   // こわれたら HP の バーは けす
   const bw = 100, bx = x - bw / 2, by = y - h - 22;
   ctx.fillStyle = '#fff'; rrect(bx - 2, by - 2, bw + 4, 16, 8); ctx.fill(); ctx.strokeStyle = '#ffb53d'; ctx.lineWidth = 2.5; ctx.stroke();
@@ -2218,12 +2298,12 @@ function drawSlamMark(e) {
 }
 // とんで くる てき：くるくる まわりながら やまなりに とぶ
 function drawLobs() {
-  const im = sprite(GUN.foe), h = FOES[GUN.foe].h * 0.9;
+  const im = sprite(GUN.foe), h = lobH();
   for (const l of G.lobs) {
     const p = clamp(l.t / GUN.fly, 0, 1), x = l.x0 + (l.x1 - l.x0) * p, y = l.y0 + (GROUND - l.y0) * p - Math.sin(p * Math.PI) * 140;
     for (let i = 0; i < GUN.n; i++) {
       ctx.save(); ctx.translate(x + (i - (GUN.n - 1) / 2) * 16 * p, y - 10 - i * 6); ctx.rotate(l.t * 9 + i * 2); ctx.translate(0, h / 2);
-      if (im) drawStk(ctx, im, h, 1.8); else drawBlob(ctx, FOES[GUN.foe].col, h, false);
+      if (im) drawStk(ctx, im, h, UNIT_RIM); else drawBlob(ctx, FOES[GUN.foe].col, h, false);
       ctx.restore();
     }
   }
@@ -2274,10 +2354,10 @@ function drawEnt(e) {
     const tail = u => { const v = face < 0 ? u : 1 - u, k = clamp((v - 0.35) / 0.45, 0, 1); return Math.sin(v * 9 - t * sp) * 2.4 * e.s * k * k * (3 - 2 * k); };
     const off = wave ? tail : u => face * bend * (1 - u) * (1 - u) + (d.jelly ? Math.sin(u * 7 - t * 5) * 2.2 * e.s * u * u : 0);   // クラゲの 足は ゆらゆら
     const pose = up || (e.lunge > 0 && ATK_H[e.type] && sprite(e.type + '_atk'));
-    const src = pose || im, hh = up ? h * UP_H[e.type][0] : pose ? h * ATK_H[e.type] : h;
-    const draw = c => live ? drawStrips(ctx, c, hh, 1.8, wave, off) : drawStk(ctx, c, hh, 1.8);
-    draw(src);
-    if (e.hit > 0) { ctx.globalAlpha = a * 0.7; draw(tinted(src, '#fff')); ctx.globalAlpha = a; }
+    const src = pose || im, hh = poseH(e.type, e.s, up ? 'up' : pose ? 'atk' : '');
+    const draw = (c, white) => live ? drawStrips(ctx, c, hh, UNIT_RIM, wave, off, white) : drawStk(ctx, c, hh, UNIT_RIM, white);
+    draw(src, false);
+    if (e.hit > 0) { ctx.globalAlpha = a * 0.7; draw(src, true); ctx.globalAlpha = a; }
   } else drawBlob(ctx, d.col, h, e.side === 'ally');
   if (e.boss) { const U = up ? UP_H[e.type] : [0, 0.18, 1]; crown(face * h * U[1], -h * U[2] + 4, e.s); }   // てを あげた ポーズは 顔の いちが ちがう
   ctx.restore();
@@ -2418,7 +2498,8 @@ function draw() {
   if (G.gun) drawGunMark();
   if (G.rein && G.rein.on) drawReinMark();
   for (const e of G.ents) if (e.up) drawSlamMark(e);
-  for (const e of G.ents.slice().sort((p, q) => p.z - q.z)) drawEnt(e);
+  const cx0 = G.cam - 160, cx1 = G.cam + viewW() + 160;
+  for (const e of G.ents.slice().sort((p, q) => p.z - q.z)) if (e.x >= cx0 && e.x <= cx1) drawEnt(e);
   for (const s of G.shots) drawShot(s);
   drawDust(false); drawDust(true);
   drawShield();
@@ -2491,7 +2572,7 @@ function drawPinch() {
 }
 // コケコッコー！の 帯：ひだりから すべりこんで とまり、みぎへ ぬける。ニワトリ（コッコ）の 顔が 帯から とびだす。かたむけない・がめん ぜんぶに しない（ボスの カットインと べつ）
 function drawKoke(c) {
-  const t = c.t, bh = clamp(H * 0.15, 44, 90), z = bh / 60, cy = c.low ? H * 0.62 : Math.max(H * 0.3, 90 + bh / 2);
+  const t = c.t, bh = kokeBh(), z = bh / 60, cy = c.low ? H * 0.62 : Math.max(H * 0.3, 90 + bh / 2);
   const inK = 1 - (1 - clamp(t / 0.22, 0, 1)) ** 3, out = clamp((t - c.life + 0.3) / 0.3, 0, 1) ** 2;
   ctx.save();
   ctx.globalAlpha = REDUCED ? Math.min(clamp(t / 0.15, 0, 1), clamp((c.life - t) / 0.3, 0, 1)) : 1;
@@ -2506,7 +2587,7 @@ function drawKoke(c) {
     ctx.fillRect(lx, y - 1.2 * z, len, 2.4 * z);
   }
   const im = sprite('kokko_atk') || sprite('kokko'), fx = Math.max(bh * 0.85, Math.min(W * 0.16, 90 * z));   // ほそい たてむきでも ニワトリが きれない
-  if (im) { ctx.save(); ctx.translate(fx, bh / 2 + 2 * z); const b = REDUCED ? 1 : 1 + 0.06 * Math.sin(t * 18); ctx.scale(b, 2 - b); drawStk(ctx, im, bh * 1.55, 4); ctx.restore(); }
+  if (im) { ctx.save(); ctx.translate(fx, bh / 2 + 2 * z); const b = REDUCED ? 1 : 1 + 0.06 * Math.sin(t * 18); ctx.scale(b, 2 - b); drawStk(ctx, im, kokeImgH(bh), KOKE_RIM); ctx.restore(); }
   let fs = bh * 0.56;
   ctx.font = '900 ' + Math.round(fs) + 'px ' + FONT;
   const room = W - fx - 40 * z - 16;   // ニワトリの みぎに はいる おおきさ
@@ -2601,7 +2682,7 @@ function drawRushBand(c) {
 // ボスの カットイン（cutin()）。はいる 0.22びょう → とまる → さいごの 0.3びょうで ひだりへ はける
 function drawCutin(c) {
   const t = c.t, out = clamp((t - c.life + 0.3) / 0.3, 0, 1), inK = 1 - (1 - clamp(t / 0.22, 0, 1)) ** 3;
-  const A = -0.2, bh = clamp(Math.min(W, H) * 0.42, 110, 230), L = Math.hypot(W, H) + bh, cx = W / 2, cy = H * 0.5;
+  const A = -0.2, bh = cutinBh(), L = Math.hypot(W, H) + bh, cx = W / 2, cy = H * 0.5;
   const slide = REDUCED ? 0 : (1 - inK) * L - out * out * L, z = bh / 160;
   ctx.save();
   ctx.globalAlpha = REDUCED ? Math.min(inK, 1 - out) : 1;
@@ -2623,7 +2704,7 @@ function drawCutin(c) {
   const im = sprite(c.k + '_atk') || sprite(c.k), fk = REDUCED ? 1 : 1 - (1 - clamp((t - 0.08) / 0.25, 0, 1)) ** 3;
   if (im) {   // 顔の アップ：さけんで いる こうげきの ポーズの 絵を 大きく、帯の 右に（帯で きる）
     ctx.save(); ctx.translate(Math.min(W * 0.28, W / 2 - bh * 0.55) + (1 - fk) * W * 0.4 - (REDUCED ? 0 : (1 - inK) * L), bh * 1.25); ctx.rotate(-A * 0.4);
-    drawStk(ctx, im, bh * 2.2, 8); ctx.restore();
+    drawStk(ctx, im, cutinImgH(bh), CUTIN_RIM); ctx.restore();
   }
   ctx.restore();
   const hk = REDUCED ? 1 : clamp((t - 0.2) / 0.15, 0, 1);   // 見出し：おおきく でて ドンと おちつく
@@ -2829,6 +2910,7 @@ function frame(ts) {
     lag.push(dt); budget += slow ? dt * KO_SLOW : dt;
     while (lag.length && lag[0] <= budget + 1e-9) { const d = lag.shift(), n = fast() && !slow ? 2 : 1; budget -= d; for (let i = 0; i < n; i++) update(d); }
   }   // とめて いる あいだは すすめない（hitstop。テストは update を じかに よぶので かわらない）
+  warmStep();
   draw();
   if (mode === 'playing') hudUpdate();
   requestAnimationFrame(frame);
