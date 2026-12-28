@@ -51,7 +51,8 @@ b, strong{ font-weight:900; }
 .sname{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .grain{ position:relative; z-index:3; }
 .grain b{ font-size:19px; color:var(--orange-tx); }
-.grain.full{ border-color:#ff6b5b; animation:glow .5s var(--ease-call) infinite alternate; }
+.grain.full{ border-color:#ff6b5b; animation:full .5s var(--ease-call) infinite alternate; }
+@keyframes full{ to{ border-color:#ffcdc7; } }   /* ふちだけ。もじの こさは かえない */
 .grain.full::after{
   content:'いっぱい！ なかまを だそう'; position:absolute; top:calc(100% + 5px); right:0; font-size:12px; color:#fff; white-space:nowrap;
   background:var(--badge-rd); border:2px solid #fff; border-radius:999px; padding:2px 9px; box-shadow:0 2px 0 var(--shadow);
@@ -535,8 +536,8 @@ const RUSH = { at: 90, grain: 1.5, cannon: 1.5, foe: 1.25 };
 const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rush(?:=(\d+))?(?:&|$)/);
 if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
 // URL に ?slow=0.2 を つけると ぜんたいの じかんが 0.2ばい（?slow だけなら 0.25、0.05〜1）。?debug&slow=0.2 や ?fx=heavy&slow=0.2 も できる
-const SLOW_Q = typeof location !== 'undefined' && location.search.match(/[?&]slow(?:=([\d.]+))?(?:&|$)/);
-const SLOW_MUL = SLOW_Q ? Math.max(0.05, Math.min(1, +(SLOW_Q[1] || 0.25) || 0.25)) : 1;
+const SLOW_Q = typeof location !== 'undefined' && location.search.match(/[?&]slow(?:=(-?\d*\.?\d+))?(?:&|$)/);
+const SLOW_MUL = SLOW_Q ? Math.max(0.05, Math.min(1, +(SLOW_Q[1] || 0.25))) : 1;
 const CUTIN_T = 1.7;   // ボスの カットインの ながさ（びょう。cutin()）
 const RUSH_BAND_T = 2.5;   // ラッシュの はじまりの 帯の ながさ（びょう。drawRushBand()）
 const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.13, cannonAuto: 0.08, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
@@ -806,7 +807,8 @@ function applyCalm() {
 }
 function setCalm(on) {
   REDUCED = !!on; applyCalm();
-  if (!trialStore()) try { localStorage.setItem(CALM_KEY, REDUCED ? '1' : '0'); } catch (_) {}
+  if (REDUCED && G) G.shk = G.flash = null;   // いま でて いる ゆれと ひかりも すぐ とめる
+  try { if (!trialStore()) localStorage.setItem(CALM_KEY, REDUCED ? '1' : '0'); } catch (_) {}
 }
 
 // ===================== SOUND =====================
@@ -950,7 +952,7 @@ const homeFace = () => HOME_X + BASE_FACE, foeFace = () => G.len - HOME_X - BASE
 // 目標を G.aim で ならしてから 追う（せんとうが いれかわった しゅんかんに 飛ぶのを ふせぐ）
 function updateCamera(dt) {
   const vw = viewW(), L = G.len;
-  if (vw >= L) { G.cam = (L - vw) / 2; return; }
+  if (vw >= L) { G.cam = (L - vw) / 2; G.aim = null; return; }   // ぜんぶ 見えて いる。画面の むきを かえて また 追う ときは いまの 目標から
   if (G.result) return;   // かち・まけの あとは こわれる いえを 見つづける（end() で あわせた まま）
   const f = focusX();
   if (G.aim == null) G.aim = f;
@@ -984,12 +986,12 @@ function newBattle(st, info) {
   };
   stopT = 0; lag = []; budget = 0;
 }
-let tapGuard = 0;   // この 時こく（Date.now）まで まちがいの タップを とめる
+let tapGuard = 0;   // この 時こくまで まちがいの タップを とめる（performance.now。たんまつの 時計を なおしても ずれない）
 const TAP_SCREENS = ['mapScreen', 'pickScreen', 'winScreen', 'loseScreen'];
-const tapBlocked = () => Date.now() < tapGuard;
+const tapBlocked = () => performance.now() < tapGuard;
 function showOverlay(id, ms = 350) {
   for (const o of OVERLAYS) $(o).classList.toggle('hidden', o !== id);
-  if (TAP_SCREENS.includes(id)) tapGuard = Date.now() + ms;
+  if (TAP_SCREENS.includes(id)) tapGuard = performance.now() + ms;
 }
 function startBattle(node, kind) {
   const r = node === 'boss' ? FLOORS : run.map.nodes[node].r;
@@ -2095,6 +2097,7 @@ function warmPlan(st, kind, party, act) {
 }
 function warmMap() {
   const out = [], seen = new Set();
+  for (const k in run.party) if (run.party[k] && UNITS[k]) warmEnt(out, seen, k, UNITS[k], unitScale(run.party[k]));   // つぎが たたかいで なくても
   for (const n of nextNodes()) {
     const kind = n === 'boss' ? 'boss' : run.map.nodes[n].t;
     if (kind !== 'fight' && kind !== 'elite' && kind !== 'boss') continue;

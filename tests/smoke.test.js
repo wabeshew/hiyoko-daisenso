@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newsUnread,openNews,NEWS,newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,setCalm,get REDUCED(){return REDUCED},updateCamera,focusX,softShake,feel,SHAKE_GAP,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,SLOW_MUL,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,setCalm,get REDUCED(){return REDUCED},updateCamera,focusX,softShake,feel,SHAKE_GAP,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -32,7 +32,7 @@ function mkEl() {
   return {
     style: { setProperty() {} }, dataset: {}, hidden: false, textContent: '', innerHTML: '', scrollTop: 0, clientHeight: 400,
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    addEventListener() {}, setAttribute() {}, setPointerCapture() {}, appendChild() {},
+    on: [], addEventListener(type, f, capture) { this.on.push({ type, f, capture }); }, setAttribute() {}, setPointerCapture() {}, appendChild() {},
     querySelector: () => mkEl(), getContext: () => mkCtx(),
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 330 })
   };
@@ -947,6 +947,12 @@ console.log('ok  おしらせ');
     if (st.gun) assert.ok(has(D.GUN.foe, D.FOES[D.GUN.foe].h * 0.9, false), 'たいほうの てきが ない');
   }
 }
+// つぎの マスが たからばこ・やすみ だけでも、なかまは つくって おく
+{
+  D.newRun(); D.run.map.nodes.forEach(n => { n.t = 'rest'; });
+  const list = D.warmMap();
+  for (const k in D.run.party) { const h = D.poseH(k, D.UNITS[k], D.unitScale(D.run.party[k])); assert.ok(list.some(it => it.k === k && Math.abs(it.h - h) < 1e-6), 'たたかいの ない ちずで なかまが ない: ' + k); }
+}
 console.log('ok  先づくり');
 // HP バーの へった ぶん：すぐには ちぢまず 0.3びょう のこり、2びょう いないに ほんたいと おなじに なる。つづけて へっても ちぢみつづける
 {
@@ -968,10 +974,12 @@ console.log('ok  先づくり');
   assert.strictEqual(b.tr, 0, '負の HP で 0 に ならない');
 }
 console.log('ok  HP バーの へった ぶん');
-// れんだ ぼうし：画面を だした ちょくごは「早い」、0.35びょう あとは「早くない」。おみせの かいなおし（150ms）は 0.15びょう あと
+// れんだ ぼうし：画面を だした ちょくごは「早い」、0.35びょう あとは「早くない」。おみせの かいなおし（150ms）は 0.15びょう あと。たんまつの 時計が もどっても 止まらない
 {
-  const realNow = Date.now; let t = 10000;
-  Date.now = () => t;
+  const realNow = performance.now, realDate = Date.now; let t = Math.round(performance.now()) + 1e6;
+  performance.now = () => t;
+  // その 画面の click が（ボタンに とどく まえに）とめられるか
+  const eaten = id => { let n = 0; for (const h of els[id].on) if (h.type === 'click' && h.capture) h.f({ stopPropagation() { n++; }, preventDefault() {} }); return n > 0; };
   try {
     D.showOverlay('pickScreen');
     assert.ok(D.tapBlocked(), 'だした ちょくごに とまらない');
@@ -981,7 +989,12 @@ console.log('ok  HP バーの へった ぶん');
     assert.ok(D.tapBlocked()); t += 150; assert.ok(!D.tapBlocked(), 'かいなおしの 0.15びょうで おせる ように ならない');
     D.showOverlay('pauseScreen');
     assert.ok(!D.tapBlocked(), 'おやすみ 画面まで とまった');
-  } finally { Date.now = realNow; }
+    for (const id of ['mapScreen', 'pickScreen', 'winScreen', 'loseScreen']) {
+      D.showOverlay(id); assert.ok(eaten(id), 'だした ちょくごの タップが とどいた: ' + id);
+      t += 350; Date.now = () => realDate() - 3600e3;
+      assert.ok(!eaten(id), 'たんまつの 時計が もどると おせなくなる: ' + id); Date.now = realDate;
+    }
+  } finally { performance.now = realNow; Date.now = realDate; }
 }
 console.log('ok  れんだ ぼうし');
 // よわめ 設定：起動時には かきこまず、えらぶと ほぞん されて つぎの 起動で きく。?rush・?fx では ほぞん されない。よわめで たたかいを 描いても おちない
@@ -1001,6 +1014,8 @@ console.log('ok  れんだ ぼうし');
   C.debugBattle({ act: 2, r: C.FLOORS, kind: 'boss', party: { piyo: 2, kara: 2 } });
   C.G.cannon = C.G.cannonCd; C.fireCannon();
   for (let n = 0; n < 30; n++) { C.update(1 / 30); C.draw(); }
+  C.setCalm(false); C.G.shk = { t: 0, life: 1, a: 4, ph: 0 }; C.G.flash = { t: 0, life: 1, white: 0.8 };
+  C.setCalm(true); assert.ok(!C.G.shk && !C.G.flash, 'よわめに しても でて いた ゆれ・ひかりが のこる');
   C.setCalm(false);
   assert.strictEqual(store[CK], '0');
   if (keep === undefined) delete store[CK]; else store[CK] = keep;
@@ -1026,9 +1041,19 @@ console.log('ok  よわめ 設定');
   const t0 = 2e7; D.frame(t0); const ca0 = D.G.cam; D.frame(t0 + 1000 / 60); const moveFast = Math.abs(D.G.cam - ca0);
   setupCam(); D.G.ents[0].x = 700; D.G.ents[0].stun = 99; const f0 = D.spawn('foe', 'hebi', 0, 700); f0.stun = 99;
   const t1 = 3e7; D.frame(t1); const cb0 = D.G.cam; D.frame(t1 + 1000 / 60); const moveNorm = Math.abs(D.G.cam - cb0);
+  assert.ok(moveNorm > 0, 'frame() から カメラが うごいて いない');
   assert.ok(Math.abs(moveFast - moveNorm) < 1e-6, 'はやおくり で カメラの はやさが かわった: ' + moveFast + ' vs ' + moveNorm);
+  // ぜんぶ 見えて いる（よこがめん）あいだに せんとうが もどったら、たてに もどした あと 古い 目標へ 走らない
+  setupCam(); D.G.ents[0].x = 1000; for (let i = 0; i < 60; i++) D.updateCamera(1 / 60);
+  const len = D.G.len, back = clampCam(200 - vw * 0.45); let far = 0;
+  D.G.ents[0].x = 200; D.G.len = vw - 10; D.updateCamera(1 / 60); D.G.len = len;
+  for (let i = 0; i < 120; i++) { D.updateCamera(1 / 60); far = Math.max(far, D.G.cam); }
+  assert.ok(far <= back + 1, '画面の むきを かえた あと 古い 目標へ 走った: ' + far + ' / ' + back);
 }
 console.log('ok  カメラの ゆれどめ');
+// ?slow：かずが なければ 0.25、0.05〜1 に まるめる。スイッチが なければ 1
+for (const [q, v] of [['', 1], ['?slow', 0.25], ['?debug&slow=0.2', 0.2], ['?slow=0', 0.05], ['?slow=-0.2', 0.05], ['?slow=9', 1]]) assert.strictEqual(boot(q).SLOW_MUL, v, q + ' の ばいりつ');
+console.log('ok  ゆっくり みる');
 // つよい 一撃の ゆれの 間引き：0.4びょう あとの おなじ つよさは はじまらず、0.65びょう あとは はじまる。ちいさな ゆれの 0.3びょう あとの つよい ゆれは はじまる
 {
   D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.shk = null;
