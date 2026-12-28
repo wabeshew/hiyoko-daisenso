@@ -944,13 +944,17 @@ function resize() {
 const viewW = () => W / S;
 const homeFace = () => HOME_X + BASE_FACE, foeFace = () => G.len - HOME_X - BASE_FACE;
 // たたかっている ところ（いちばん まえの なかまと いちばん まえの てきの 近いほう）を 追いかける。なぞったら しばらく 止める
+// 目標を G.aim で ならしてから 追う（せんとうが いれかわった しゅんかんに 飛ぶのを ふせぐ）
 function updateCamera(dt) {
   const vw = viewW(), L = G.len;
   if (vw >= L) { G.cam = (L - vw) / 2; return; }
   if (G.result) return;   // かち・まけの あとは こわれる いえを 見つづける（end() で あわせた まま）
+  const f = focusX();
+  if (G.aim == null) G.aim = f;
+  else G.aim += (f - G.aim) * (1 - Math.exp(-6 * dt));
   if (keys.arrowleft || keys.arrowright) { G.cam += (keys.arrowright ? 1 : -1) * 500 * dt; G.hold = 2.5; }
   if (G.hold > 0) G.hold -= dt;
-  else G.cam += (focusX() - vw * 0.45 - G.cam) * (1 - Math.exp(-2.5 * dt));
+  else G.cam += (G.aim - vw * 0.45 - G.cam) * (1 - Math.exp(-3 * dt));
   G.cam = clamp(G.cam, 0, L - vw);
 }
 function focusX() {
@@ -967,7 +971,7 @@ function newBattle(st, info) {
   const m = runMods(), hp = HOME_HP + m.home;
   G = {
     st, info, mods: m, len: st.len, t: 0, grain: START_GRAIN + m.startGrain, purse: 0, cannon: 0, cannonCd: CANNON_CD * m.cannonCd,
-    cool: {}, ents: [], shots: [], fx: [], cam: 0, hold: 0, snd: {}, shk: null, flash: null,
+    cool: {}, ents: [], shots: [], fx: [], cam: 0, aim: null, hold: 0, snd: {}, shk: null, flash: null,
     home: { hp, max: hp, hit: 0 }, foe: { hp: st.base, max: st.base, hit: 0 },
     waves: st.waves.map(([type, first, every]) => ({ type, next: first, every })),
     gun: st.gun ? { next: st.gun[0], every: st.gun[1], warned: false, kick: 0 } : null, lobs: [], quakes: [], drops: 0, dropPoor: 0,
@@ -1849,7 +1853,6 @@ function update(dt) {
   if (G.kokeWait != null) G.kokeWait += dt;
   if (G.rushBand) G.rushBand.t += dt;
   G.home.hit = Math.max(0, G.home.hit - dt); G.foe.hit = Math.max(0, G.foe.hit - dt);
-  updateCamera(dt);
   if (G.result && (G.endT -= dt) <= 0) finish();
 }
 function step(e, dt) {
@@ -3023,7 +3026,7 @@ function frame(ts) {
   if (!(stopT > 0)) {   // ボスを おいかえした ときは スロー（KO_SLOW ばいの ぶんしか すすめない。そのあとも おくれた まま）
     const slow = !!(G.ko && !G.ko.mid && G.ko.t < KO_T);
     lag.push(dt); budget += slow ? dt * KO_SLOW : dt;
-    while (lag.length && lag[0] <= budget + 1e-9) { const d = lag.shift(), n = fast() && !slow ? 2 : 1; budget -= d; for (let i = 0; i < n; i++) update(d); }
+    while (lag.length && lag[0] <= budget + 1e-9) { const d = lag.shift(), n = fast() && !slow ? 2 : 1; budget -= d; for (let i = 0; i < n; i++) update(d); if (mode === 'playing' && !inCutin()) updateCamera(d); }   // はやおくり でも カメラの はやさは 1ばい
   }   // とめて いる あいだは すすめない（hitstop。テストは update を じかに よぶので かわらない）
   warmStep();
   draw();

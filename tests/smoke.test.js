@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newsUnread,openNews,NEWS,newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,setCalm,get REDUCED(){return REDUCED},FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,setCalm,get REDUCED(){return REDUCED},updateCamera,focusX,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -1006,4 +1006,27 @@ console.log('ok  れんだ ぼうし');
   if (keep === undefined) delete store[CK]; else store[CK] = keep;
 }
 console.log('ok  よわめ 設定');
+// カメラの ゆれどめ：せんとうが きゅうに とおくへ いれかわっても 1コマの うごきは きょりの 1% みまん。2びょう あとに 10 以内。はやおくり でも 1コマの うごきは おなじ
+{
+  const vw = D.viewW(), setupCam = () => {
+    D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.waves.length = 0;
+    const a = D.spawn('ally', 'piyo', 0, 200); D.G.aim = 200; D.G.cam = clampCam(200 - vw * 0.45);
+    return a;
+  };
+  const clampCam = x => Math.max(0, Math.min(D.G.len - vw, x));
+  // 目標が 200 -> 700 へ とぶ
+  setupCam(); D.G.ents[0].x = 700;
+  const c0 = D.G.cam, goal = clampCam(700 - vw * 0.45), dist = Math.abs(goal - c0);
+  D.updateCamera(1 / 60);
+  assert.ok(Math.abs(D.G.cam - c0) < dist * 0.01, '1コマで うごきすぎ: ' + Math.abs(D.G.cam - c0) + ' / ' + dist);
+  for (let i = 1; i < 120; i++) D.updateCamera(1 / 60);
+  assert.ok(Math.abs(D.G.cam - goal) <= 10, '2びょうで ちかづかない: ' + Math.abs(D.G.cam - goal));
+  // 2ばいそく（てきが いない）の frame() でも 1コマの うごきは おなじ
+  setupCam(); D.G.ents[0].x = 700; D.G.ents[0].stun = 99;
+  const t0 = 2e7; D.frame(t0); const ca0 = D.G.cam; D.frame(t0 + 1000 / 60); const moveFast = Math.abs(D.G.cam - ca0);
+  setupCam(); D.G.ents[0].x = 700; D.G.ents[0].stun = 99; const f0 = D.spawn('foe', 'hebi', 0, 700); f0.stun = 99;
+  const t1 = 3e7; D.frame(t1); const cb0 = D.G.cam; D.frame(t1 + 1000 / 60); const moveNorm = Math.abs(D.G.cam - cb0);
+  assert.ok(Math.abs(moveFast - moveNorm) < 1e-6, 'はやおくり で カメラの はやさが かわった: ' + moveFast + ' vs ' + moveNorm);
+}
+console.log('ok  カメラの ゆれどめ');
 console.log('ぜんぶ OK');
