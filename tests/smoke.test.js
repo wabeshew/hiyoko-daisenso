@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newsUnread,openNews,NEWS,newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -948,4 +948,24 @@ console.log('ok  おしらせ');
   }
 }
 console.log('ok  先づくり');
+// HP バーの へった ぶん：すぐには ちぢまず 0.3びょう のこり、2びょう いないに ほんたいと おなじに なる。つづけて へっても ちぢみつづける
+{
+  const b = { hp: 1000, max: 1000 };
+  D.trail(b, 1 / 60); assert.strictEqual(b.tr, 1000);
+  b.hp = 500; D.trail(b, 1 / 60); assert.strictEqual(b.tr, 1000, 'へった ちょくごに きえた');
+  for (let i = 0; i < 12; i++) D.trail(b, 1 / 60);
+  assert.strictEqual(b.tr, 1000, '0.3びょう まえに ちぢんだ');
+  for (let i = 0; i < 120; i++) D.trail(b, 1 / 60);
+  assert.strictEqual(b.tr, 500, '2びょう いないに ほんたいと おなじに ならない: ' + b.tr);
+  // まいコマ すこしずつ へりつづけても ちぢみつづける
+  const c = { hp: 1000, max: 1000 };
+  D.trail(c, 1 / 60); c.hp -= 1; D.trail(c, 1 / 60);
+  for (let i = 0; i < 60; i++) { c.hp -= 1; D.trail(c, 1 / 60); assert.ok(c.tr >= c.hp, 'ほんたいより みじかく なった'); }
+  assert.ok(c.tr < 990, 'れんぞくで へると ちぢまない: ' + c.tr);
+  // 負の HP は 0 として あつかう
+  b.hp = -50; D.trail(b, 1 / 60);
+  for (let i = 0; i < 180; i++) D.trail(b, 1 / 60);
+  assert.strictEqual(b.tr, 0, '負の HP で 0 に ならない');
+}
+console.log('ok  HP バーの へった ぶん');
 console.log('ぜんぶ OK');
