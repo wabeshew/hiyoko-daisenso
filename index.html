@@ -279,7 +279,10 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   .title-row .chip{ font-size:12px; padding:3px 10px; }   /* あそびかた・おしらせが みぎしたの バッジと かさならない ように */
   .title-row.calmrow{ margin-top:22px; }
   .calmrow .chip{ font-size:14px; padding:5px 14px; }
-  #pauseScreen .emoji{ font-size:30px; margin-top:0; }   /* 「ひかり・ゆれ」の ぎょうの ぶん、絵を ちいさく して 下まで 入れる */
+  /* 「ひかり・ゆれ」の ぎょうの ぶん、絵を みだしの よこに おいて、いちばん 下の 文まで 見える ように */
+  #pauseScreen .card{ position:relative; padding-top:14px; }
+  #pauseScreen .emoji{ position:absolute; top:8px; left:calc(50% + 134px); font-size:38px; margin:0; }
+  #pauseScreen .sub{ margin-top:8px; }
   .scene .badge-l, .scene .badge-r{ bottom:6px; }
   .scene .badge-l{ font-size:13px; }
   .scene .badge-r{ flex-direction:row; gap:6px; font-size:11px; padding:3px 12px; }   /* 1ぎょうに して はじめからと かさならない ように */
