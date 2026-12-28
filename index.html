@@ -1591,7 +1591,7 @@ function dashEnd(e) {
   for (const o of G.ents) if (o.side !== e.side && o.st !== 'gone' && isWall(o) && (o.x - e.x) * e.dir >= -10 && (o.x - x) * e.dir < 0) x = o.x;
   return x;
 }
-function pounce(e) { e.up = false; e.st = 'dash'; e.dashed = new Set(); sfx.thud(); shake(1); }
+function pounce(e) { e.up = false; e.st = 'dash'; e.dashX0 = e.x; e.dashed = new Set(); sfx.thud(); shake(1); }
 function dashStep(e, dt) {
   const n = e.atk * MOVES.dash.mul, face = e.side === 'foe' ? homeFace() : foeFace();
   e.x += e.dir * MOVES.dash.speed * dt; e.lunge = LUNGE_T;   // とんで いる あいだ ずっと こうげきの ポーズ
@@ -2466,16 +2466,27 @@ function drawEnt(e) {
   const up = im && e.up && UP_H[e.type] && sprite(e.type + '_up');   // 大わざの まえの ポーズ
   const dig = e.dig > 0 && e.st !== 'gone' ? e.dig / DIG_T : 0;   // ぞうえんが じめんから はいでる（じめんより 下は 見せない）
   if (dig) { ctx.save(); ctx.beginPath(); ctx.rect(x - h * 2, y - h * 3, h * 4, h * 3 + 2); ctx.clip(); y += h * dig; }
+  // 絵と 帯の 計算（残像と 本体が おなじ 写し・おなじ 変形を つかう）
+  const t = e.t, wave = d.wave && live, sp = walk ? 7 : 2;
+  const tail = u => { const v = face < 0 ? u : 1 - u, k = clamp((v - 0.35) / 0.45, 0, 1); return Math.sin(v * 9 - t * sp) * 2.4 * e.s * k * k * (3 - 2 * k); };
+  const off = wave ? tail : u => face * bend * (1 - u) * (1 - u) + (d.jelly ? Math.sin(u * 7 - t * 5) * 2.2 * e.s * u * u : 0);   // クラゲの 足は ゆらゆら
+  const pose = im && (up || (e.lunge > 0 && ATK_H[e.type] && sprite(e.type + '_atk')));
+  const src = pose || im, hh = poseH(e.type, d, e.s, up ? 'up' : pose ? 'atk' : '');
+  const draw = (c, white) => live ? drawStrips(ctx, c, hh, UNIT_RIM, wave, off, white) : drawStk(ctx, c, hh, UNIT_RIM, white);
+  // ライオンの とっしんの 残像：進んだ きょり（28 単位）ごとに うしろへ 3まい。はじめた ばしょより うしろや よわめ では 出さない
+  if (e.st === 'dash' && !REDUCED) {
+    for (let i = 3; i >= 1; i--) {
+      const gx = x - e.dir * 28 * i;
+      if (e.dashX0 != null && (gx - e.dashX0) * e.dir < 0) continue;
+      ctx.save(); ctx.globalAlpha = a * [0, 0.3, 0.2, 0.1][i]; ctx.translate(gx, y); ctx.rotate(rot); ctx.scale(flip / sy, sy);
+      if (im) draw(src, false); else drawBlob(ctx, d.col, h, e.side === 'ally');
+      ctx.restore();
+    }
+  }
   ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(flip / sy, sy);   // 足もとを うごかさずに つぶす・のばす
   if (im) {
     // ヘビは はねずに すべって、たての 帯を 上下に ずらして うねる。あたまは ゆがめず（顔が ねじれると きもちわるい）、
     // くびから しっぽへ だんだん 大きく うねる。ほかは よこの 帯を ずらして、あたまの ほうほど まがる（絵の 中の まえは face）
-    const t = e.t, wave = d.wave && live, sp = walk ? 7 : 2;
-    const tail = u => { const v = face < 0 ? u : 1 - u, k = clamp((v - 0.35) / 0.45, 0, 1); return Math.sin(v * 9 - t * sp) * 2.4 * e.s * k * k * (3 - 2 * k); };
-    const off = wave ? tail : u => face * bend * (1 - u) * (1 - u) + (d.jelly ? Math.sin(u * 7 - t * 5) * 2.2 * e.s * u * u : 0);   // クラゲの 足は ゆらゆら
-    const pose = up || (e.lunge > 0 && ATK_H[e.type] && sprite(e.type + '_atk'));
-    const src = pose || im, hh = poseH(e.type, d, e.s, up ? 'up' : pose ? 'atk' : '');
-    const draw = (c, white) => live ? drawStrips(ctx, c, hh, UNIT_RIM, wave, off, white) : drawStk(ctx, c, hh, UNIT_RIM, white);
     draw(src, false);
     if (e.hit > 0) { ctx.globalAlpha = a * (REDUCED ? 0.35 : 0.7); draw(src, true); ctx.globalAlpha = a; }
   } else drawBlob(ctx, d.col, h, e.side === 'ally');
