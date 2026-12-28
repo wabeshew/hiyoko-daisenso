@@ -99,6 +99,8 @@ b, strong{ font-weight:900; }
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
 }
 .unit .uimg{ position:relative; height:44px; display:flex; align-items:center; justify-content:center; font-size:30px; line-height:1; }
+.unit .uimg.pop{ animation:unitPop .28s ease-out; }
+@keyframes unitPop{ 0%{ transform:scale(.82); } 45%{ transform:scale(1.22); } 75%{ transform:scale(.96); } 100%{ transform:scale(1); } }
 .unit .uimg img, .sticker{ filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 2px rgba(0,0,0,.15)); }
 .unit .uimg img{ height:44px; max-width:100%; object-fit:contain; }
 .unit .ucost{ position:relative; font-size:13px; line-height:1; white-space:nowrap; background:#fff; border:2px solid var(--rim); border-radius:999px; padding:2px 7px; }
@@ -142,6 +144,9 @@ b, strong{ font-weight:900; }
   background:var(--scrim); touch-action:pan-y;
 }
 .overlay.hidden{ display:none; }
+.overlay:not(.hidden) .card{ animation:cardIn .2s ease-out; }
+@keyframes cardIn{ from{ opacity:0; transform:translateY(14px) scale(.97); } }
+#pickScreen.still .card, #pickScreen.still .pick{ animation:none; }
 .card{
   margin:auto; width:100%; max-width:440px; text-align:center;
   background:var(--panel); color:var(--ink); border-radius:30px; padding:18px 18px 20px;
@@ -191,7 +196,12 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   position:relative; display:flex; align-items:center; gap:12px; width:100%; text-align:left; font-family:inherit; font-weight:800; color:var(--ink);
   border:3px solid #fff; border-radius:20px; padding:10px 14px; background:linear-gradient(#ffffff, #fff4d6);
   box-shadow:0 0 0 3px var(--rim), 0 5px 0 rgba(200,120,20,.4); cursor:pointer; font-size:14px; line-height:1.5;
+  animation:pickIn .2s ease-out backwards;
 }
+.pick:nth-child(2){ animation-delay:.05s; }
+.pick:nth-child(3){ animation-delay:.1s; }
+.pick:nth-child(n+4){ animation-delay:.15s; }
+@keyframes pickIn{ 0%{ opacity:0; transform:translateY(10px) scale(.96); } 65%{ opacity:1; transform:scale(1.03); } 100%{ opacity:1; transform:none; } }
 .pick:active{ transform:translateY(3px); box-shadow:0 0 0 3px var(--rim), 0 2px 0 rgba(200,120,20,.4); }
 .pick > img{ flex:none; width:68px; height:60px; object-fit:contain; }   /* なかまの 絵だけ（.ei の アイコンは のぞく） */
 .pick .ri .ei{ max-width:100%; object-fit:contain; }   /* よこ長の 絵（ダンベル）が わくから はみださない */
@@ -1207,6 +1217,7 @@ function goNode(node) {
 }
 // えらぶ がめん（なかま・レリック・ひとやすみ）。items：[{ html, go }]、skip：[ラベル, go] か null
 function choose(title, msg, items, skip) {
+  const ps = $('pickScreen'), same = !ps.classList.contains('hidden') && els.pickTitle.textContent === title;
   mode = 'pick'; picks = items; picks.skip = skip && skip[1];
   els.pickTitle.textContent = title; els.pickMsg.innerHTML = msg;
   els.pickList.innerHTML = '';
@@ -1218,6 +1229,8 @@ function choose(title, msg, items, skip) {
   }
   els.pickSkip.hidden = !skip;
   if (skip) els.pickSkip.textContent = skip[0];
+  ps.classList.toggle('still', same);   // おみせの かいなおしは ゆらさない
+  if (!same && !ps.classList.contains('hidden')) { showOverlay(null); void ps.offsetWidth; }   // だいめいが かわったら もういちど うごかす
   showOverlay('pickScreen');
 }
 // なかまの カード：だす つぶ、たいりょくと こうげき（レベルアップなら いま → つぎ）。いまの えさばこに はいらない なかまには ひとこと
@@ -1413,6 +1426,8 @@ function deploy(i) {
   if (!ok && G.hard) { const f = G.ents.filter(e => e.side === 'ally' && e.st !== 'gone').sort((a, b) => b.x - a.x)[0]; if (f) { defeat(f, true); ok = spawn('ally', k); } }
   if (!ok) { sfx.no(); return; }
   G.grain -= unitCost(k); G.cool[k] = unitCd(k); G.deployed++; sfx.deploy();
+  const u = els.units[i], img = u && u.querySelector('.uimg');
+  if (img) { img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop'); }   // だせた とき ぽよんと はずむ
 }
 function upgradePurse() {
   if (mode !== 'playing' || G.result || inCutin()) return;
