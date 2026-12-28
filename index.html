@@ -244,6 +244,8 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .title-row[hidden]{ display:none; }
 .moderow .chip.on{ background:var(--badge-or); color:#fff; }
 .moderow .chip.on[data-hard="1"], .hardtag{ background:var(--badge-rd); color:#fff; }
+.calmrow{ justify-content:center; flex-wrap:wrap; }
+.calmlbl{ font-size:14px; }
 .newtag{ position:absolute; top:-9px; right:-8px; font-size:10px; line-height:1; color:#fff; background:var(--badge-rd); border:2px solid #fff; border-radius:999px; padding:2px 5px; }
 .newtag[hidden]{ display:none; }
 #newsBtn{ position:relative; }
@@ -320,7 +322,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   .unit{ min-height:70px; } .unit .uimg, .unit .uimg img{ height:36px; }
   .howto li{ padding:4px 10px; }
 }
-@media (prefers-reduced-motion: reduce){ .purse .ico.grow, .grain.full, .cannon.ready, .node.avail, .sparkle, .unit.hint::after, .cannon.hint::after{ animation:none; } }
+#app.calm .purse .ico.grow, #app.calm .grain.full, #app.calm .cannon.ready, #app.calm .node.avail, #app.calm .sparkle, #app.calm .unit.hint::after, #app.calm .cannon.hint::after, #app.calm .overlay:not(.hidden) .card, #app.calm .pick, #app.calm .unit .uimg.pop{ animation:none; }
 </style>
 </head>
 <body>
@@ -459,6 +461,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
       <div class="emoji" data-ic="ic_zzz">💤</div>
       <h2>おやすみ ちゅう</h2>
       <button id="resumeBtn" class="big" type="button">つづける</button>
+      <div id="calmRow" class="title-row moderow calmrow"><span class="calmlbl">ひかり・ゆれ</span><button id="calmN" class="chip" type="button" data-calm="0" aria-pressed="true">ふつう</button><button id="calmY" class="chip" type="button" data-calm="1" aria-pressed="false">よわめ</button></div>
       <button class="sub toTitle" type="button">やめて タイトルに もどる</button>
       <p class="tip">つぎに つづきから あそぶと、この たたかいの まえから はじまるよ</p>
     </div>
@@ -758,7 +761,22 @@ let lag = [], budget = 0;
 const keys = {}, drag = { id: null, x: 0 };
 // 見た目だけの 乱数（星・けむり・かみふぶき）。Math.random を つかうと テストの けっかが かわるので わける
 const vrand = seeded(97);
-const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // ゆれと ひかりを きる
+const CALM_KEY = 'hiyoko-daisenso-calm';
+function loadCalm() {
+  try { const v = localStorage.getItem(CALM_KEY); if (v === '1') return true; if (v === '0') return false; } catch (_) {}
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+let REDUCED = loadCalm();   // ひかりと ゆれを よわめる（えらんだ あたいを 優先。なければ たんまつに あわせる）
+function applyCalm() {
+  $('app').classList.toggle('calm', REDUCED);
+  const n = $('calmN'), y = $('calmY');
+  if (n) { n.classList.toggle('on', !REDUCED); n.setAttribute('aria-pressed', String(!REDUCED)); }
+  if (y) { y.classList.toggle('on', REDUCED); y.setAttribute('aria-pressed', String(REDUCED)); }
+}
+function setCalm(on) {
+  REDUCED = !!on; applyCalm();
+  if (!trialStore()) try { localStorage.setItem(CALM_KEY, REDUCED ? '1' : '0'); } catch (_) {}
+}
 
 // ===================== SOUND =====================
 let actx = null, master = null, noiseBuf = null, muted = false;
@@ -1717,7 +1735,7 @@ function feel(dt) {
     for (const e of G.ents) if (e.boss && e.st !== 'gone') trail(e, dt);
   }
 }
-const kickK = () => G.kick && G.kick.t < G.kick.life ? Math.sin(G.kick.t / G.kick.life * Math.PI) * (1 - G.kick.t / G.kick.life) : 0;   // はんどう 0〜1（ぐっと さがって もどる）
+const kickK = () => !REDUCED && G.kick && G.kick.t < G.kick.life ? Math.sin(G.kick.t / G.kick.life * Math.PI) * (1 - G.kick.t / G.kick.life) : 0;   // はんどう 0〜1（ぐっと さがって もどる）
 // いまの ゆれ [よこ, たて]。さいしょ つよく、だんだん おさまる
 function shakeOff() {
   const s = G.shk;
@@ -2198,13 +2216,13 @@ function drawBase(foe) {
     if (sink < 1) shadow(x, y, h * 0.42 * (1 - sink), 8 * (1 - sink));
     ctx.save();
     if (f >= 0) { ctx.beginPath(); ctx.rect(x - 200, y - 400, 400, 400); ctx.clip(); }   // じめんより 下は 見せない
-    const wob = (f >= 0 && f < 1 && !REDUCED ? Math.sin(G.t * 60) * (f < 0.1 ? 3.5 : 2.5) : 0) + (b.hit > 0 ? Math.sin(G.t * 90) * 2 : 0) + (gun && gunWarn() ? Math.sin(G.t * 40) * 1.5 : 0);
+    const wob = REDUCED ? 0 : (f >= 0 && f < 1 ? Math.sin(G.t * 60) * (f < 0.1 ? 3.5 : 2.5) : 0) + (b.hit > 0 ? Math.sin(G.t * 90) * 2 : 0) + (gun && gunWarn() ? Math.sin(G.t * 40) * 1.5 : 0);
     ctx.translate(x + wob - (foe ? 0 : kickK() * 12), y + sink * h * 1.05);
     if (!foe && kickK()) ctx.scale(1 - kickK() * 0.1, 1 + kickK() * 0.06);   // コケコッコー！の はんどう：うしろへ ぐっと さがって もどる
     let w = h * 0.9;
     if (im) {
       w = drawStk(ctx, im, h, BASE_RIM);
-      if (b.hit > 0) { ctx.globalAlpha = 0.5; ctx.drawImage(tinted(im, '#fff'), -w / 2, -h, w, h); ctx.globalAlpha = 1; }
+      if (b.hit > 0) { ctx.globalAlpha = REDUCED ? 0.25 : 0.5; ctx.drawImage(tinted(im, '#fff'), -w / 2, -h, w, h); ctx.globalAlpha = 1; }
     } else drawHouse(h, foe);
     if (gun) drawGun(im === sprite('toride_taiho') ? im : null, w, h);   // とりでと いっしょに ゆれて しずむ
     ctx.restore();
@@ -2228,14 +2246,14 @@ function drawGun(im, w, h) {
   const g = G.gun, [mx, my] = MUZZLE;
   if (im && gunWarn()) {
     ctx.save(); ctx.beginPath(); ctx.rect(...GUN_BOX); ctx.clip();
-    ctx.globalAlpha = 0.35 + 0.35 * Math.sin(G.t * 14); ctx.drawImage(tinted(im, '#ffe14a'), -w / 2, -h, w, h); ctx.restore();
+    ctx.globalAlpha = REDUCED ? 0.35 : 0.35 + 0.35 * Math.sin(G.t * 14); ctx.drawImage(tinted(im, '#ffe14a'), -w / 2, -h, w, h); ctx.restore();
   }
   if (!im) {
     ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.fillStyle = '#3a3a44';
     ctx.save(); ctx.translate(mx + 14, my + 12); ctx.rotate(0.45); rrect(-30, -12, 34, 17, 8); ctx.fill(); ctx.stroke(); ctx.restore();
   }
   if (gunWarn()) {
-    const r = 24 + 8 * (0.5 + 0.5 * Math.sin(G.t * 14)), gr = ctx.createRadialGradient(mx, my, 0, mx, my, r);
+    const r = REDUCED ? 28 : 24 + 8 * (0.5 + 0.5 * Math.sin(G.t * 14)), gr = ctx.createRadialGradient(mx, my, 0, mx, my, r);
     gr.addColorStop(0, 'rgba(255,252,214,.95)'); gr.addColorStop(0.45, 'rgba(255,225,74,.75)'); gr.addColorStop(1, 'rgba(255,225,74,0)');
     ctx.fillStyle = gr; circ(mx, my, r);
   }
@@ -2272,7 +2290,7 @@ function drawGunMark() {
 }
 // k＝0〜1（いっぱいで くる）
 function drawMark(x, k) {
-  const y = GROUND + 6, pulse = 0.5 + 0.5 * Math.sin(G.t * 12);
+  const y = GROUND + 6, pulse = REDUCED ? 0.5 : 0.5 + 0.5 * Math.sin(G.t * 12);
   ctx.save(); ctx.globalAlpha = 0.6 + 0.3 * pulse;
   ctx.fillStyle = 'rgba(255,90,60,.3)'; ctx.beginPath(); ctx.ellipse(x, y, 50, 12, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#ff5a3c'; ctx.lineWidth = 4.5; ctx.setLineDash([10, 6]);
@@ -2315,7 +2333,7 @@ function drawQuake(q) {
   for (let i = 0; i < 4; i++) { const p = (q.t * 3 + i * 0.25) % 1; oval(q.x + b * (8 + i * 9) * p, y - 10 - 50 * p * (1 - p) * (1 + i * 0.3), 3.5 * (1 - p) + 1, 3 * (1 - p) + 1); }   // とびちる つち
 }
 function drawSlamMark(e) {
-  const M = MOVES[e.d.move], k = 1 - clamp(e.cd / M.warn, 0, 1), pulse = 0.5 + 0.5 * Math.sin(G.t * 12), y = GROUND + 8;
+  const M = MOVES[e.d.move], k = 1 - clamp(e.cd / M.warn, 0, 1), pulse = REDUCED ? 0.5 : 0.5 + 0.5 * Math.sin(G.t * 12), y = GROUND + 8;
   ctx.save(); ctx.globalAlpha = 0.65 + 0.3 * pulse; ctx.strokeStyle = '#ff5a3c'; ctx.lineWidth = 4.5; ctx.setLineDash([10, 6]);
   if (e.d.move !== 'slam') {   // ゴリラ：おしろまで、ライオン：とまる ところ（かべ役か おしろ）まで じめんに 赤い すじ。ボスの ほうから だんだん 赤く うまる
     const x1 = e.d.move === 'dash' ? dashEnd(e) : e.side === 'foe' ? homeFace() : foeFace(), len = (e.x - x1) * -e.dir;
@@ -2371,7 +2389,7 @@ function drawEnt(e) {
   if (e.hit > 0 && live) sy *= 1 - 0.1 * e.hit / HIT_T;
   if (e.st === 'kb') {
     // たたかれて すぐは その場で ふるえて（ヒットストップ。桜井 #047）、それから とぶ。見た目だけで、じっさいは もう とんでいる
-    if (e.trem > 0) x = e.kbX + Math.sin(e.t * 90) * 3 * e.s * e.trem / TREMBLE_T;
+    if (e.trem > 0) x = e.kbX + (REDUCED ? 0 : Math.sin(e.t * 90) * 3 * e.s * e.trem / TREMBLE_T);
     else { const p = Math.sin(clamp((KB_T - e.kbT - TREMBLE_T) / (KB_T - TREMBLE_T), 0, 1) * Math.PI); y -= p * 24; rot = -e.dir * 0.4 * p; }
   }
   if (e.frzMax && e.frz > 0 && !REDUCED) x += Math.sin(G.t * 110) * 3 * e.s * (e.frzA || 1) * e.frz / e.frzMax;   // とめられて いる あいだ よこに ふるえて、だんだん よわく（見た目だけ）
@@ -2391,7 +2409,7 @@ function drawEnt(e) {
     const src = pose || im, hh = poseH(e.type, e.s, up ? 'up' : pose ? 'atk' : '');
     const draw = (c, white) => live ? drawStrips(ctx, c, hh, UNIT_RIM, wave, off, white) : drawStk(ctx, c, hh, UNIT_RIM, white);
     draw(src, false);
-    if (e.hit > 0) { ctx.globalAlpha = a * 0.7; draw(src, true); ctx.globalAlpha = a; }
+    if (e.hit > 0) { ctx.globalAlpha = a * (REDUCED ? 0.35 : 0.7); draw(src, true); ctx.globalAlpha = a; }
   } else drawBlob(ctx, d.col, h, e.side === 'ally');
   if (e.boss) { const U = up ? UP_H[e.type] : [0, 0.18, 1]; crown(face * h * U[1], -h * U[2] + 4, e.s); }   // てを あげた ポーズは 顔の いちが ちがう
   ctx.restore();
@@ -2488,7 +2506,7 @@ function drawMinimap() {
   ctx.fillStyle = '#5cbf5a'; circ(sx(HOME_X), cy, 5);
   ctx.fillStyle = '#e2574c'; circ(sx(L - HOME_X), cy, 5);
   for (const e of G.ents) if (e.st !== 'gone') { ctx.fillStyle = e.side === 'ally' ? '#ffc61a' : '#8a3a30'; circ(sx(e.x), cy, e.boss ? 4.5 : 2.6); }
-  if (G.rein && G.rein.on && G.rein.on.t < REIN.warn && !G.result && Math.sin(G.t * 14) > -0.3) { ctx.fillStyle = '#ff3b2f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; circ(sx(reinX() + 33), cy, 6); ctx.stroke(); }   // ぞうえんが でる ところ（ちかちか）
+  if (G.rein && G.rein.on && G.rein.on.t < REIN.warn && !G.result && (REDUCED || Math.sin(G.t * 14) > -0.3)) { ctx.fillStyle = '#ff3b2f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; circ(sx(reinX() + 33), cy, 6); ctx.stroke(); }   // ぞうえんが でる ところ（ちかちか）
 }
 // おしろと とりでの HP：ミニマップの 下に いつも 出す（カメラが どこを 見ていても わかる）
 function drawBars() {
@@ -2500,7 +2518,7 @@ function drawBars() {
     ctx.strokeStyle = danger ? '#ff3b2f' : sh ? '#4f96ff' : '#ffb53d'; ctx.lineWidth = danger || sh ? 3 : 2.5; ctx.stroke();
     const hp = Math.max(0, b.hp);
     if (b.tr > hp) { ctx.fillStyle = '#ffc61a'; rrect(x + 2, y + 2, (w - 4) * clamp(b.tr / b.max, 0, 1), h - 4, (h - 4) / 2); ctx.fill(); }
-    ctx.fillStyle = pin ? (Math.sin(G.t * TAU / 0.9) > 0 ? '#ff3b2f' : '#ffa59c') : col;   // ピンチの あいだ ずっと 赤く てんめつ
+    ctx.fillStyle = pin ? (REDUCED || Math.sin(G.t * TAU / 0.9) > 0 ? '#ff3b2f' : '#ffa59c') : col;   // ピンチの あいだ ずっと 赤く てんめつ
     rrect(x + 2, y + 2, (w - 4) * hp / b.max, h - 4, (h - 4) / 2); ctx.fill();
     txt((sh ? 'たて！ ' : '') + name + ' ' + Math.ceil(hp), x + w / 2, y + h / 2 + 1, 12, '#fff', sh ? '#2f6fd8' : LINE);
   });
@@ -2512,7 +2530,7 @@ function drawBars() {
 function drawWarn() {
   if (!(G.warn > 0) || G.result) return;
   const g = ctx.createLinearGradient(0, 0, W * 0.18, 0);
-  g.addColorStop(0, 'rgba(255,40,30,' + (0.45 * G.warn * (0.75 + 0.25 * Math.sin(G.t * 14))).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,40,30,0)');
+  g.addColorStop(0, 'rgba(255,40,30,' + (0.45 * G.warn * (REDUCED ? 0.75 : 0.75 + 0.25 * Math.sin(G.t * 14))).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,40,30,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W * 0.18, H);
 }
 function draw() {
@@ -2552,9 +2570,9 @@ function draw() {
   }
   drawPinch();
   const fl = G.flash;
-  if (fl && fl.t < fl.life) {   // 白と こげ茶を こうごに ひからせる（白だけだと 明るい けしきで めだたない。桜井 #221）。コケコッコー！は 白 だけ
+  if (fl && fl.t < fl.life) {   // こわれた しゅんかんは あたたかい 光を 1かい だけ。コケコッコー！は 白 だけ
     const k = 1 - fl.t / fl.life;
-    ctx.fillStyle = fl.white ? 'rgba(255,255,255,' + (fl.white * k).toFixed(3) + ')' : Math.floor(fl.t / 0.05) % 2 ? 'rgba(74,44,23,' + (0.28 * k).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.65 * k).toFixed(3) + ')';
+    ctx.fillStyle = fl.white ? 'rgba(255,255,255,' + (fl.white * k).toFixed(3) + ')' : 'rgba(255,236,170,' + (0.55 * k).toFixed(3) + ')';
     ctx.fillRect(0, 0, W, H);
   }
   drawWarn();
@@ -2669,7 +2687,7 @@ function drawWin(e) {
     ctx.font = '900 ' + Math.round(fs) + 'px ' + FONT;
     const ih = fs * 1.2, tw = ctx.measureText(s).width, all = ih + 6 * z + tw;
     ctx.translate(W / 2, y0 + 46 * z); ctx.scale(1 + bump, 1 + bump);
-    if (im) { ctx.save(); ctx.translate(-all / 2 + ih / 2, ih / 2); ctx.rotate(Math.sin(e * 20) * 0.15 * (1 - k)); drawStk(ctx, im, ih, 2.5); ctx.restore(); }
+    if (im) { ctx.save(); ctx.translate(-all / 2 + ih / 2, ih / 2); if (!REDUCED) ctx.rotate(Math.sin(e * 20) * 0.15 * (1 - k)); drawStk(ctx, im, ih, 2.5); ctx.restore(); }
     txt(s, -all / 2 + ih + 6 * z + tw / 2, 0, fs, '#ffd42a', '#e46a00', '#fff');
   }
   ctx.restore();
@@ -2905,6 +2923,7 @@ els.mapRelics.addEventListener('click', e => {
 });
 els.pickSkip.addEventListener('click', () => { if (picks.skip) picks.skip(); });
 $('resumeBtn').addEventListener('click', resume);
+$('calmRow').addEventListener('click', e => { const b = e.target.closest('[data-calm]'); if (b) { ensureAudio(); setCalm(b.dataset.calm === '1'); } });
 els.pause.addEventListener('click', pause);
 document.querySelectorAll('.toTitle').forEach(b => b.addEventListener('click', openTitle));
 $('retryBtn').addEventListener('click', () => { ensureAudio(); startBattle(G.info.node, G.info.kind); });
@@ -2928,6 +2947,7 @@ if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) els.keyHint.
 window.addEventListener('resize', () => { resize(); if (mode === 'title') drawHero(); });
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(stageBox);
 resize();
+applyCalm();
 setMuteIcon();
 newBattle(battleDef(0, 'fight'), null);   // タイトルの うしろに のはらの けしきを 出しておく
 setupUnitButtons();
