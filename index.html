@@ -532,6 +532,9 @@ const BG_H = 236;        // せなかの けしきの 絵の 高さ（下の は
 const RUSH = { at: 90, grain: 1.5, cannon: 1.5, foe: 1.25 };
 const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rush(?:=(\d+))?(?:&|$)/);
 if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
+// URL に ?slow=0.2 を つけると ぜんたいの じかんが 0.2ばい（?slow だけなら 0.25、0.05〜1）。?debug&slow=0.2 や ?fx=heavy&slow=0.2 も できる
+const SLOW_Q = typeof location !== 'undefined' && location.search.match(/[?&]slow(?:=([\d.]+))?(?:&|$)/);
+const SLOW_MUL = SLOW_Q ? Math.max(0.05, Math.min(1, +(SLOW_Q[1] || 0.25) || 0.25)) : 1;
 const CUTIN_T = 1.7;   // ボスの カットインの ながさ（びょう。cutin()）
 const RUSH_BAND_T = 2.5;   // ラッシュの はじまりの 帯の ながさ（びょう。drawRushBand()）
 const STOP = { win: 0.35, lose: 0.25, boss: 0.2, bossOut: 0.15, cannon: 0.13, cannonAuto: 0.08, slam: 0.12, guard: 0.12 };   // guard＝ボスの 大わざを とめた
@@ -3013,7 +3016,8 @@ function fast() {
   return !G.ents.some(e => e.side === 'foe' && e.st !== 'gone');
 }
 function frame(ts) {
-  const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
+  const raw = last ? Math.min(0.05, (ts - last) / 1000) : 0;
+  const dt = SLOW_Q ? raw * SLOW_MUL : raw;   // スイッチが ない ときは かけざん しない
   last = ts;
   if (mode === 'playing') feel(dt);
   if (!(stopT > 0)) {   // ボスを おいかえした ときは スロー（KO_SLOW ばいの ぶんしか すすめない。そのあとも おくれた まま）
