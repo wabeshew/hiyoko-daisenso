@@ -1905,7 +1905,7 @@ function txt(str, x, y, size, fill, stroke, outer) {
   if (stroke) { ctx.lineWidth = Math.max(3, size * 0.22); ctx.strokeStyle = stroke; ctx.strokeText(str, x, y); }
   ctx.fillStyle = fill; ctx.fillText(str, x, y);
 }
-function shadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(60,40,10,0.18)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill(); }
+function shadow(x, y, rx, ry, a) { ctx.fillStyle = 'rgba(60,40,10,' + (a == null ? 0.18 : a).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill(); }
 
 // ===================== SPRITES =====================
 // codex で作った絵。art/*.png を art/embed.py で切り抜いて埋め込んでいる。読み込む前や 絵が ないときは drawBlob の まるい絵で描く
@@ -2316,13 +2316,45 @@ function drawDust(foe) {
   ctx.fillStyle = '#fbf2de';   // ひだり上の あかるい ところ（やわらかい つや）
   for (const [cx, cy, r] of ps) { ctx.beginPath(); ctx.ellipse(cx - r * 0.3, cy - r * 0.3, r * 0.6, r * 0.5, 0, 0, TAU); ctx.fill(); }
 }
-// おちる ところの しるし（うつ まえから おちる まで）。ちぢむ わと「！」で「ここに くる」
-function drawGunMark() {
-  const g = G.gun, warnT = g.next - GUN.warn;
-  if (G.result) return;
+// たいほうの おちる しるしの すすみぐあい（-1＝でて いない、0〜1＝もうすぐ おちる）
+function gunMarkK() {
+  if (!G.gun || G.result) return -1;
+  const warnT = G.gun.next - GUN.warn;
   let k = G.t >= warnT ? (G.t - warnT) / (GUN.warn + GUN.fly) : -1;
   for (const l of G.lobs) k = Math.max(k, (GUN.warn + l.t) / (GUN.warn + GUN.fly));
+  return k;
+}
+// とんで くる ヘビ i びきめの いち（影と 本体で おなじ 式を つかう）
+function lobPos(l, i) {
+  const p = clamp(l.t / GUN.fly, 0, 1), x0 = l.x0 + (l.x1 - l.x0) * p;
+  const y = l.y0 + (GROUND - l.y0) * p - Math.sin(p * Math.PI) * 140;
+  return { x: x0 + (i - (GUN.n - 1) / 2) * 16 * p, y: y - 10 - i * 6, p };
+}
+// おちる ところの しるしと、とんで くる ヘビの 影（キャラより おく、地面の うえ）
+function drawGunMark() {
+  const k = gunMarkK();
   if (k >= 0) drawMark(landX(), k);
+  const rx0 = FOES[GUN.foe].h * 0.32, ry0 = FOES[GUN.foe].h * 0.08;
+  for (const l of G.lobs) for (let i = 0; i < GUN.n; i++) {
+    const q = lobPos(l, i), alt = clamp((GROUND - q.y) / 240, 0, 1), sc = 1 - 0.55 * alt;
+    shadow(q.x, GROUND + 2, rx0 * sc, ry0 * sc, 0.06 + 0.12 * (1 - alt));
+  }
+}
+// おちる ところが 画面の そとに ある ときの しらせ（せかいの ゆれとは べつに はしに だす）
+function drawGunCue() {
+  if (inCutin() || gunMarkK() < 0) return;
+  const lx = landX(), vw = viewW();
+  if (lx >= G.cam && lx <= G.cam + vw) return;
+  const right = lx > G.cam + vw, s = right ? 1 : -1, r = 18, tip = 9, pad = 6;
+  const cx = right ? W - pad - tip - r : pad + tip + r;
+  const cy = clamp(H - VIEW_H * S + (GROUND - 46) * S, r + 8, H - r - 8);
+  const pulse = REDUCED ? 0.5 : 0.5 + 0.5 * Math.sin(G.t * 12);
+  ctx.save(); ctx.globalAlpha = 0.7 + 0.3 * pulse;
+  ctx.fillStyle = '#ff5a3c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(cx + s * (r + tip), cy); ctx.lineTo(cx + s * (r - 4), cy - 10); ctx.lineTo(cx + s * (r - 4), cy + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill(); ctx.stroke();
+  txt('！', cx, cy + 1, 24, '#fff');
+  ctx.restore();
 }
 // k＝0〜1（いっぱいで くる）
 function drawMark(x, k) {
@@ -2388,9 +2420,9 @@ function drawSlamMark(e) {
 function drawLobs() {
   const im = sprite(GUN.foe), h = lobH();
   for (const l of G.lobs) {
-    const p = clamp(l.t / GUN.fly, 0, 1), x = l.x0 + (l.x1 - l.x0) * p, y = l.y0 + (GROUND - l.y0) * p - Math.sin(p * Math.PI) * 140;
     for (let i = 0; i < GUN.n; i++) {
-      ctx.save(); ctx.translate(x + (i - (GUN.n - 1) / 2) * 16 * p, y - 10 - i * 6); ctx.rotate(l.t * 9 + i * 2); ctx.translate(0, h / 2);
+      const q = lobPos(l, i);
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(l.t * 9 + i * 2); ctx.translate(0, h / 2);
       if (im) drawStk(ctx, im, h, UNIT_RIM); else drawBlob(ctx, FOES[GUN.foe].col, h, false);
       ctx.restore();
     }
@@ -2612,6 +2644,7 @@ function draw() {
     ctx.fillRect(0, 0, W, H);
   }
   drawWarn();
+  drawGunCue();
   drawMinimap();
   if (G.info) drawBars();
   const b = G.banner;
