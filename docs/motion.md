@@ -8,7 +8,7 @@
 | ならんで出る | 選択カード（`.pick`）が 1〜4枚目まで ずれて 出る（全体 0.35s いない） | `--t-pick`（0.2s）、ずれ `--t-pick-step`（0.05s、4枚目以降は 0.15s どめ） | `--ease-out` | `.pick` / `pickIn`（かえない 品は うすい まま） | とめる |
 | おす | ボタンの おしこみ（`.pressed`・`:active`） | `--t-press`（0.06s） | なし（既定） | `.ctl, .unit` | そのまま（状態が わかる ように） |
 | できた | 出撃できた ときの ボタン絵／えさばこの レベルアップ | `--t-pop`（0.28s）／`--t-grow`（0.5s） | `--ease-out` | `.unit .uimg.pop`（`unitPop`）／`.purse .ico.grow`（`grow`） | とめる |
-| よぶ | えさ いっぱい・コケコッコー！ 準備OK・ゆび ヒント・進める マス・タイトルの きらめき | 0.5s / 0.7s / 0.6s / 0.8s / 1.6s | `--ease-call`（`ease-in-out`） | `.grain.full` / `.cannon.ready` / `.hint::after` / `.node.avail` / `.sparkle` | とめる |
+| よぶ | えさ いっぱい（ふちの 色だけ。もじの こさは かえない）・コケコッコー！ 準備OK・ゆび ヒント・進める マス・タイトルの きらめき | 0.5s / 0.7s / 0.6s / 0.8s / 1.6s | `--ease-call`（`ease-in-out`） | `.grain.full` / `.cannon.ready` / `.hint::after` / `.node.avail` / `.sparkle` | とめる |
 | 消える | パネルを とじる | なし（すぐ `display:none`） | — | `showOverlay()` | そのまま |
 | 動かさないもの | おみせの 買い直し（`#pickScreen.still`）、HP の 数字、ヒント文の 板（`drawSub()`） | — | — | `choose()` / `drawBars()` / `drawSub()` | そのまま |
 
