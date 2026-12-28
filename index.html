@@ -16,6 +16,8 @@
   --orange:#ff9a1f; --orange-d:#e46a00; --orange-dd:#b9530a; --orange-tx:#b54d00; --badge-or:#c84b00; --badge-rd:#d93829; --sub-bl:#1a6fb5; --gold:#ffd42a; --rim:#ffb53d;
   --sky1:#8fd3f4; --sky2:#e3f6ff; --grass:#8dd16a;
   --scrim:rgba(60,130,190,.38); --shadow:rgba(150,90,20,.28);
+  --t-press:.06s; --t-panel:.2s; --t-pick:.2s; --t-pick-step:.05s; --t-pop:.28s; --t-grow:.5s;
+  --ease-out:ease-out; --ease-call:ease-in-out;
   color-scheme: light;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -49,7 +51,7 @@ b, strong{ font-weight:900; }
 .sname{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .grain{ position:relative; z-index:3; }
 .grain b{ font-size:19px; color:var(--orange-tx); }
-.grain.full{ border-color:#ff6b5b; animation:glow .5s ease-in-out infinite alternate; }
+.grain.full{ border-color:#ff6b5b; animation:glow .5s var(--ease-call) infinite alternate; }
 .grain.full::after{
   content:'いっぱい！ なかまを だそう'; position:absolute; top:calc(100% + 5px); right:0; font-size:12px; color:#fff; white-space:nowrap;
   background:var(--badge-rd); border:2px solid #fff; border-radius:999px; padding:2px 9px; box-shadow:0 2px 0 var(--shadow);
@@ -70,7 +72,7 @@ b, strong{ font-weight:900; }
 .ctl, .unit{
   position:relative; overflow:hidden; font-family:inherit; font-weight:800; color:var(--ink); cursor:pointer; touch-action:none;
   border:3px solid #fff; box-shadow:0 0 0 3px var(--edge), 0 6px 0 var(--edge), 0 10px 16px rgba(0,0,0,.14);
-  transition:transform .06s, box-shadow .06s, background .15s, filter .15s;
+  transition:transform var(--t-press), box-shadow var(--t-press), background .15s, filter .15s;
 }
 .ctl{
   grid-column:span var(--n,5); border-radius:22px; min-height:58px; padding:6px 8px;
@@ -83,13 +85,13 @@ b, strong{ font-weight:900; }
 .purse{ background:linear-gradient(#b5ef84, #5fc041); --edge:#3f9a2c; color:#fff; text-shadow:0 0 3px #2f7a1f, 0 2px 0 #2f7a1f; }
 /* えさばこの 絵：レベルごとに 中身が ふえて（PURSE_IC）、かごも 大きく なる（--s）。レベルアップで ぽよんと はねる */
 .purse .ico{ scale:var(--s,1); transform-origin:50% 85%; }
-.purse .ico.grow{ animation:grow .5s ease-out; }
+.purse .ico.grow{ animation:grow var(--t-grow) var(--ease-out); }
 @keyframes grow{ 30%{ transform:scale(1.35) rotate(-6deg); } 65%{ transform:scale(.94); } }
 .purse.poor, .cannon{ background:linear-gradient(#ffffff, #ece7dc); --edge:#cfc6b4; color:var(--muted-tx); text-shadow:none; }
 .cannon{ order:1; }
 .cannon .fill{ position:absolute; left:0; top:0; bottom:0; width:calc(var(--fill,0) * 100%); background:linear-gradient(#ffe2a8, #ffc56a); pointer-events:none; }
 .cannon .ico{ filter:grayscale(1); opacity:.6; }
-.cannon.ready{ background:linear-gradient(#ffd166, #ff8a1c); --edge:var(--orange-d); color:#fff; text-shadow:0 0 3px #b9530a, 0 2px 0 #b9530a; animation:glow .7s ease-in-out infinite alternate; }
+.cannon.ready{ background:linear-gradient(#ffd166, #ff8a1c); --edge:var(--orange-d); color:#fff; text-shadow:0 0 3px #b9530a, 0 2px 0 #b9530a; animation:glow .7s var(--ease-call) infinite alternate; }
 .cannon.ready .fill{ display:none; }
 .cannon.ready .ico{ filter:none; opacity:1; }
 @keyframes glow{ from{ filter:brightness(1); } to{ filter:brightness(1.15); } }
@@ -99,7 +101,7 @@ b, strong{ font-weight:900; }
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
 }
 .unit .uimg{ position:relative; height:44px; display:flex; align-items:center; justify-content:center; font-size:30px; line-height:1; }
-.unit .uimg.pop{ animation:unitPop .28s ease-out; }
+.unit .uimg.pop{ animation:unitPop var(--t-pop) var(--ease-out); }
 @keyframes unitPop{ 0%{ transform:scale(.82); } 45%{ transform:scale(1.22); } 75%{ transform:scale(.96); } 100%{ transform:scale(1); } }
 .unit .uimg img, .sticker{ filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 2px rgba(0,0,0,.15)); }
 .unit .uimg img{ height:44px; max-width:100%; object-fit:contain; }
@@ -119,7 +121,7 @@ b, strong{ font-weight:900; }
 .unit.empty{ background:rgba(255,255,255,.45); --edge:rgba(255,255,255,.6); box-shadow:none; border:3px dashed rgba(255,255,255,.85); cursor:default; }
 .unit.empty::before, .unit.empty .ucost{ display:none; }
 /* ゆびの ヒント：さいしょの なかまの ボタンと、ボスが 大わざの まえに てを あげた ときの コケコッコー！（たまって いれば） */
-.unit.hint::after, .cannon.hint::after{ content:''; position:absolute; top:28%; right:2px; width:20px; height:32px; background:var(--yubi) center/contain no-repeat; filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); animation:poke .6s ease-in-out infinite alternate; }   /* ゆび（ic_yubi） */
+.unit.hint::after, .cannon.hint::after{ content:''; position:absolute; top:28%; right:2px; width:20px; height:32px; background:var(--yubi) center/contain no-repeat; filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); animation:poke .6s var(--ease-call) infinite alternate; }   /* ゆび（ic_yubi） */
 @keyframes poke{ from{ transform:translateY(0); } to{ transform:translateY(-10px); } }
 .cd{ position:absolute; left:0; right:0; bottom:0; height:calc(var(--cd,0) * 100%); background:rgba(90,70,40,.28); pointer-events:none; }
 .pressed{ transform:translateY(4px); box-shadow:0 0 0 3px var(--edge), 0 2px 0 var(--edge), 0 3px 6px rgba(0,0,0,.12); }
@@ -155,7 +157,7 @@ b, strong{ font-weight:900; }
   background:var(--scrim); touch-action:pan-y;
 }
 .overlay.hidden{ display:none; }
-.overlay:not(.hidden) .card{ animation:cardIn .2s ease-out; }
+.overlay:not(.hidden) .card{ animation:cardIn var(--t-panel) var(--ease-out); }
 @keyframes cardIn{ from{ opacity:0; transform:translateY(14px) scale(.97); } }
 #pickScreen.still .card, #pickScreen.still .pick{ animation:none; }
 .card{
@@ -207,11 +209,11 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   position:relative; display:flex; align-items:center; gap:12px; width:100%; text-align:left; font-family:inherit; font-weight:800; color:var(--ink);
   border:3px solid #fff; border-radius:20px; padding:10px 14px; background:linear-gradient(#ffffff, #fff4d6);
   box-shadow:0 0 0 3px var(--rim), 0 5px 0 rgba(200,120,20,.4); cursor:pointer; font-size:14px; line-height:1.5;
-  animation:pickIn .2s ease-out backwards;
+  animation:pickIn var(--t-pick) var(--ease-out) backwards;
 }
-.pick:nth-child(2){ animation-delay:.05s; }
-.pick:nth-child(3){ animation-delay:.1s; }
-.pick:nth-child(n+4){ animation-delay:.15s; }
+.pick:nth-child(2){ animation-delay:var(--t-pick-step); }
+.pick:nth-child(3){ animation-delay:calc(var(--t-pick-step) * 2); }
+.pick:nth-child(n+4){ animation-delay:calc(var(--t-pick-step) * 3); }
 @keyframes pickIn{ 0%{ opacity:0; transform:translateY(10px) scale(.96); } 65%{ transform:scale(1.03); } }   /* おわりの こさは その カードの もの（かえない 品は うすい まま） */
 .pick:active{ transform:translateY(3px); box-shadow:0 0 0 3px var(--rim), 0 2px 0 rgba(200,120,20,.4); }
 .pick > img{ flex:none; width:68px; height:60px; object-fit:contain; }   /* なかまの 絵だけ（.ei の アイコンは のぞく） */
@@ -286,7 +288,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   right:12px; display:flex; flex-direction:column; align-items:center; font-size:13px; line-height:1.35; color:#1a6fb5;
   background:#e2f4ff; border:3px solid #fff; border-radius:26px; padding:6px 16px; box-shadow:0 0 0 3px #8cc8ec, 0 4px 0 rgba(60,130,190,.35);
 }
-.sparkle{ position:absolute; color:#ffe14a; text-shadow:0 0 2px #fff, 0 0 6px #fff; pointer-events:none; animation:twinkle 1.6s ease-in-out infinite alternate; }
+.sparkle{ position:absolute; color:#ffe14a; text-shadow:0 0 2px #fff, 0 0 6px #fff; pointer-events:none; animation:twinkle 1.6s var(--ease-call) infinite alternate; }
 @keyframes twinkle{ from{ opacity:.35; transform:scale(.8); } to{ opacity:1; transform:scale(1.15); } }
 @media (max-width:560px){
   #hud{ gap:6px; padding:8px 8px 6px; }
@@ -338,7 +340,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 }
 .node.boss{ width:62px; height:62px; margin:-31px 0 0 -31px; font-size:32px; }
 .node.done{ opacity:1; background:#ffe68a; }
-.node.avail{ opacity:1; cursor:pointer; box-shadow:0 0 0 3px #fff, 0 0 0 8px rgba(255,154,31,.55), 0 4px 6px rgba(0,0,0,.18); animation:pulse .8s ease-in-out infinite alternate; }
+.node.avail{ opacity:1; cursor:pointer; box-shadow:0 0 0 3px #fff, 0 0 0 8px rgba(255,154,31,.55), 0 4px 6px rgba(0,0,0,.18); animation:pulse .8s var(--ease-call) infinite alternate; }
 .node.here::after{ content:''; position:absolute; right:-16px; top:-14px; width:24px; height:24px; background:var(--piyo) center/contain no-repeat; filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }   /* いまいる マス（ぴよの 絵） */
 @keyframes pulse{ from{ transform:scale(1); } to{ transform:scale(1.12); } }
 .mapstage{ margin:0 0 4px; font-size:16px; font-weight:900; color:var(--orange-tx); }
