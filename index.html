@@ -2428,7 +2428,7 @@ function drawEnt(e) {
     const tail = u => { const v = face < 0 ? u : 1 - u, k = clamp((v - 0.35) / 0.45, 0, 1); return Math.sin(v * 9 - t * sp) * 2.4 * e.s * k * k * (3 - 2 * k); };
     const off = wave ? tail : u => face * bend * (1 - u) * (1 - u) + (d.jelly ? Math.sin(u * 7 - t * 5) * 2.2 * e.s * u * u : 0);   // クラゲの 足は ゆらゆら
     const pose = up || (e.lunge > 0 && ATK_H[e.type] && sprite(e.type + '_atk'));
-    const src = pose || im, hh = poseH(e.type, e.s, up ? 'up' : pose ? 'atk' : '');
+    const src = pose || im, hh = poseH(e.type, d, e.s, up ? 'up' : pose ? 'atk' : '');
     const draw = (c, white) => live ? drawStrips(ctx, c, hh, UNIT_RIM, wave, off, white) : drawStk(ctx, c, hh, UNIT_RIM, white);
     draw(src, false);
     if (e.hit > 0) { ctx.globalAlpha = a * (REDUCED ? 0.35 : 0.7); draw(src, true); ctx.globalAlpha = a; }
