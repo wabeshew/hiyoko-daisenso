@@ -2352,9 +2352,11 @@ function drawGunCue() {
   const cy = clamp(H - VIEW_H * S + (GROUND - 46) * S, r + 8, H - r - 8);
   const pulse = REDUCED ? 0.5 : 0.5 + 0.5 * Math.sin(G.t * 12);
   ctx.save(); ctx.globalAlpha = 0.7 + 0.3 * pulse;
-  ctx.fillStyle = '#ff5a3c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(cx + s * (r + tip), cy); ctx.lineTo(cx + s * (r - 4), cy - 10); ctx.lineTo(cx + s * (r - 4), cy + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff5a3c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(cx + s * (r + tip), cy); ctx.lineTo(cx + s * (r - 4), cy - 10); ctx.lineTo(cx + s * (r - 4), cy + 10); ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + s * (r + tip), cy); ctx.lineTo(cx + s * (r - 4), cy - 10); ctx.lineTo(cx + s * (r - 4), cy + 10); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
   txt('！', cx, cy + 1, 24, '#fff');
   ctx.restore();
 }
