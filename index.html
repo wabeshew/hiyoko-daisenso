@@ -212,7 +212,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .pick:nth-child(2){ animation-delay:.05s; }
 .pick:nth-child(3){ animation-delay:.1s; }
 .pick:nth-child(n+4){ animation-delay:.15s; }
-@keyframes pickIn{ 0%{ opacity:0; transform:translateY(10px) scale(.96); } 65%{ opacity:1; transform:scale(1.03); } 100%{ opacity:1; transform:none; } }
+@keyframes pickIn{ 0%{ opacity:0; transform:translateY(10px) scale(.96); } 65%{ transform:scale(1.03); } }   /* おわりの こさは その カードの もの（かえない 品は うすい まま） */
 .pick:active{ transform:translateY(3px); box-shadow:0 0 0 3px var(--rim), 0 2px 0 rgba(200,120,20,.4); }
 .pick > img{ flex:none; width:68px; height:60px; object-fit:contain; }   /* なかまの 絵だけ（.ei の アイコンは のぞく） */
 .pick .ri .ei{ max-width:100%; object-fit:contain; }   /* よこ長の 絵（ダンベル）が わくから はみださない */
@@ -255,7 +255,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .title-row[hidden]{ display:none; }
 .moderow .chip.on{ background:var(--badge-or); color:#fff; }
 .moderow .chip.on[data-hard="1"], .hardtag{ background:var(--badge-rd); color:#fff; }
-.calmrow{ justify-content:center; flex-wrap:wrap; }
+.calmrow{ justify-content:center; flex-wrap:wrap; margin-top:24px; }   /* うえの「つづける」の かげと くっつかない ように（おしまちがえない） */
 .calmlbl{ font-size:14px; }
 .newtag{ position:absolute; top:-9px; right:-8px; font-size:10px; line-height:1; color:#fff; background:var(--badge-rd); border:2px solid #fff; border-radius:999px; padding:2px 5px; }
 .newtag[hidden]{ display:none; }
@@ -273,6 +273,9 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   .title-btns .big.alt{ font-size:18px; }
   .title-row{ margin-top:6px; gap:6px; }
   .title-row .chip{ font-size:12px; padding:3px 10px; }   /* あそびかた・おしらせが みぎしたの バッジと かさならない ように */
+  .title-row.calmrow{ margin-top:22px; }
+  .calmrow .chip{ font-size:14px; padding:5px 14px; }
+  #pauseScreen .emoji{ font-size:30px; margin-top:0; }   /* 「ひかり・ゆれ」の ぎょうの ぶん、絵を ちいさく して 下まで 入れる */
   .scene .badge-l, .scene .badge-r{ bottom:6px; }
   .scene .badge-l{ font-size:13px; }
   .scene .badge-r{ flex-direction:row; gap:6px; font-size:11px; padding:3px 12px; }   /* 1ぎょうに して はじめからと かさならない ように */
