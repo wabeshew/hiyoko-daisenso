@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newsUnread,openNews,NEWS,newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -968,4 +968,20 @@ console.log('ok  先づくり');
   assert.strictEqual(b.tr, 0, '負の HP で 0 に ならない');
 }
 console.log('ok  HP バーの へった ぶん');
+// れんだ ぼうし：画面を だした ちょくごは「早い」、0.35びょう あとは「早くない」。おみせの かいなおし（150ms）は 0.15びょう あと
+{
+  const realNow = Date.now; let t = 10000;
+  Date.now = () => t;
+  try {
+    D.showOverlay('pickScreen');
+    assert.ok(D.tapBlocked(), 'だした ちょくごに とまらない');
+    t += 340; assert.ok(D.tapBlocked(), '0.34びょうで とまらなくなった');
+    t += 10; assert.ok(!D.tapBlocked(), '0.35びょうで おせる ように ならない');
+    D.showOverlay('pickScreen', 150);
+    assert.ok(D.tapBlocked()); t += 150; assert.ok(!D.tapBlocked(), 'かいなおしの 0.15びょうで おせる ように ならない');
+    D.showOverlay('pauseScreen');
+    assert.ok(!D.tapBlocked(), 'おやすみ 画面まで とまった');
+  } finally { Date.now = realNow; }
+}
+console.log('ok  れんだ ぼうし');
 console.log('ぜんぶ OK');

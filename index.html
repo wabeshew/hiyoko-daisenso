@@ -931,7 +931,13 @@ function newBattle(st, info) {
   };
   stopT = 0; lag = []; budget = 0;
 }
-function showOverlay(id) { for (const o of OVERLAYS) $(o).classList.toggle('hidden', o !== id); }
+let tapGuard = 0;   // この 時こく（Date.now）まで まちがいの タップを とめる
+const TAP_SCREENS = ['mapScreen', 'pickScreen', 'winScreen', 'loseScreen'];
+const tapBlocked = () => Date.now() < tapGuard;
+function showOverlay(id, ms = 350) {
+  for (const o of OVERLAYS) $(o).classList.toggle('hidden', o !== id);
+  if (TAP_SCREENS.includes(id)) tapGuard = Date.now() + ms;
+}
 function startBattle(node, kind) {
   const r = node === 'boss' ? FLOORS : run.map.nodes[node].r;
   playBattle(battleDef(r, kind, run.act, run.hard), { node, kind, r });
@@ -1231,7 +1237,7 @@ function choose(title, msg, items, skip) {
   if (skip) els.pickSkip.textContent = skip[0];
   ps.classList.toggle('still', same);   // おみせの かいなおしは ゆらさない
   if (!same && !ps.classList.contains('hidden')) { showOverlay(null); void ps.offsetWidth; }   // だいめいが かわったら もういちど うごかす
-  showOverlay('pickScreen');
+  showOverlay('pickScreen', same ? 150 : 350);
 }
 // なかまの カード：だす つぶ、たいりょくと こうげき（レベルアップなら いま → つぎ）。いまの えさばこに はいらない なかまには ひとこと
 function mateCard(k) {
@@ -2883,6 +2889,8 @@ els.dbgBtn.hidden = !DEBUG;
 els.dbgBtn.addEventListener('click', () => { ensureAudio(); openDebug(); });
 $('dbgGo').addEventListener('click', () => { ensureAudio(); debugGo(); });
 $('dbgSe').addEventListener('click', e => { const k = e.target.dataset.k; if (k) { ensureAudio(); sfx[k](); } });
+// 画面が きりかわった ちょくごの れんだで まちがって えらばない ように する（関数の じかの よびだしは とめない）
+for (const id of TAP_SCREENS) $(id).addEventListener('click', e => { if (tapBlocked()) { e.stopPropagation(); e.preventDefault(); } }, true);
 // ボタンを おすと「ポッ」（たたかいの ボタンは だす・コケコッコー！ などの 音、デバッグの 音ボタンは その 音）
 document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#controls, #dbgSe')) sfx.tap(); });
 els.mapBox.addEventListener('click', e => {
