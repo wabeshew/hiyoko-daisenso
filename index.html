@@ -12,8 +12,8 @@
 /* せかいの ルール：はれた 日の のはら。白い ふちの ステッカーのような キャラと ボタン、オレンジの わく、
    まるくて ふとい 文字。ゲームの 画面なので ダークモードでも 明るい まま */
 :root{
-  --ink:#4a2c17; --muted:#8a6a4e; --panel:#fffdf6; --soft:#fff4d6;
-  --orange:#ff9a1f; --orange-d:#e46a00; --orange-dd:#b9530a; --gold:#ffd42a; --rim:#ffb53d;
+  --ink:#4a2c17; --muted:#8a6a4e; --muted-tx:#6b4d33; --panel:#fffdf6; --soft:#fff4d6;
+  --orange:#ff9a1f; --orange-d:#e46a00; --orange-dd:#b9530a; --orange-tx:#b54d00; --badge-or:#c84b00; --badge-rd:#d93829; --sub-bl:#1a6fb5; --gold:#ffd42a; --rim:#ffb53d;
   --sky1:#8fd3f4; --sky2:#e3f6ff; --grass:#8dd16a;
   --scrim:rgba(60,130,190,.38); --shadow:rgba(150,90,20,.28);
   color-scheme: light;
@@ -48,11 +48,11 @@ b, strong{ font-weight:900; }
 #hud{ display:flex; align-items:center; gap:8px; padding:8px 12px 6px; }
 .sname{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .grain{ position:relative; z-index:3; }
-.grain b{ font-size:19px; color:var(--orange-d); }
+.grain b{ font-size:19px; color:var(--orange-tx); }
 .grain.full{ border-color:#ff6b5b; animation:glow .5s ease-in-out infinite alternate; }
 .grain.full::after{
   content:'いっぱい！ なかまを だそう'; position:absolute; top:calc(100% + 5px); right:0; font-size:12px; color:#fff; white-space:nowrap;
-  background:#ff6b5b; border:2px solid #fff; border-radius:999px; padding:2px 9px; box-shadow:0 2px 0 var(--shadow);
+  background:var(--badge-rd); border:2px solid #fff; border-radius:999px; padding:2px 9px; box-shadow:0 2px 0 var(--shadow);
 }
 .grain small{ font-size:11px; color:var(--muted); }
 .round{
@@ -85,7 +85,7 @@ b, strong{ font-weight:900; }
 .purse .ico{ scale:var(--s,1); transform-origin:50% 85%; }
 .purse .ico.grow{ animation:grow .5s ease-out; }
 @keyframes grow{ 30%{ transform:scale(1.35) rotate(-6deg); } 65%{ transform:scale(.94); } }
-.purse.poor, .cannon{ background:linear-gradient(#ffffff, #ece7dc); --edge:#cfc6b4; color:var(--muted); text-shadow:none; }
+.purse.poor, .cannon{ background:linear-gradient(#ffffff, #ece7dc); --edge:#cfc6b4; color:var(--muted-tx); text-shadow:none; }
 .cannon{ order:1; }
 .cannon .fill{ position:absolute; left:0; top:0; bottom:0; width:calc(var(--fill,0) * 100%); background:linear-gradient(#ffe2a8, #ffc56a); pointer-events:none; }
 .cannon .ico{ filter:grayscale(1); opacity:.6; }
@@ -114,7 +114,7 @@ b, strong{ font-weight:900; }
 .unit.poor{ background:linear-gradient(#ffffff, #eeeae2); --edge:#d4ccbd; color:var(--muted); }
 .unit.poor .uimg{ opacity:.5; filter:grayscale(.7); }
 .unit.poor .ucost{ border-color:#d4ccbd; }
-.unit .ulv{ position:absolute; top:4px; right:6px; font-size:11px; line-height:1; color:#fff; background:var(--orange); border-radius:999px; padding:2px 5px; }
+.unit .ulv{ position:absolute; top:4px; right:6px; font-size:11px; line-height:1; color:#fff; background:var(--badge-or); border-radius:999px; padding:2px 5px; }
 .unit .ulv:empty{ display:none; }
 .unit.empty{ background:rgba(255,255,255,.45); --edge:rgba(255,255,255,.6); box-shadow:none; border:3px dashed rgba(255,255,255,.85); cursor:default; }
 .unit.empty::before, .unit.empty .ucost{ display:none; }
@@ -207,7 +207,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .pick .ri .ei{ max-width:100%; object-fit:contain; }   /* よこ長の 絵（ダンベル）が わくから はみださない */
 .pick .e, .pick .ri{ flex:none; width:68px; text-align:center; font-size:40px; line-height:1.2; }
 .pick b{ display:block; font-size:18px; }
-.pick em{ display:block; font-style:normal; font-size:13px; color:var(--orange-d); }
+.pick em{ display:block; font-style:normal; font-size:13px; color:var(--orange-tx); }
 .pick small{ display:block; font-size:12px; color:var(--muted); }
 .pick .price{ flex:none; margin-left:auto; font-size:17px; background:#fff; border:3px solid var(--rim); border-radius:999px; padding:2px 10px; white-space:nowrap; }
 .pick.off{ opacity:.55; filter:grayscale(.7); }
@@ -232,24 +232,24 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .logo{ display:block; width:min(96%, 620px, 130vh); height:auto; overflow:visible; }   /* 130vh＝ひくい よこむきの がめんでも スタートが きれない ように */
 .logo text{ font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif; font-weight:900; }
 .subtitle{
-  margin:clamp(16px, 3vw, 20px) 0 0; font-size:clamp(14px, 3.6vw, 20px); color:#1a7fd1; line-height:1.35; text-align:center;
+  margin:clamp(16px, 3vw, 20px) 0 0; font-size:clamp(14px, 3.6vw, 20px); color:var(--sub-bl); line-height:1.35; text-align:center;
   text-shadow:2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 2px 0 #fff, -2px 2px 0 #fff, 2px -2px 0 #fff, -2px -2px 0 #fff, 0 4px 4px rgba(0,0,0,.15);
 }
 #heroArt{ display:block; flex:1; width:100%; min-height:120px; margin:4px 0 0; }
-.big.alt{ background:linear-gradient(#ffffff, #fff1d2); color:var(--orange-d); text-shadow:none; box-shadow:0 0 0 3px var(--rim), 0 6px 0 rgba(200,120,20,.45); }
+.big.alt{ background:linear-gradient(#ffffff, #fff1d2); color:var(--orange-tx); text-shadow:none; box-shadow:0 0 0 3px var(--rim), 0 6px 0 rgba(200,120,20,.45); }
 .title-btns .big.alt{ font-size:clamp(18px, 4.6vw, 24px); padding:9px 28px; }
 .title-btns{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; }
 .title-btns .big{ font-size:clamp(24px, 6vw, 34px); padding:10px 46px; }
 .title-row{ display:flex; gap:10px; margin-top:12px; align-items:center; }
 .title-row[hidden]{ display:none; }
-.moderow .chip.on{ background:var(--orange); color:#fff; }
-.moderow .chip.on[data-hard="1"], .hardtag{ background:#e2574c; color:#fff; }
-.newtag{ position:absolute; top:-9px; right:-8px; font-size:10px; line-height:1; color:#fff; background:#e2574c; border:2px solid #fff; border-radius:999px; padding:2px 5px; }
+.moderow .chip.on{ background:var(--badge-or); color:#fff; }
+.moderow .chip.on[data-hard="1"], .hardtag{ background:var(--badge-rd); color:#fff; }
+.newtag{ position:absolute; top:-9px; right:-8px; font-size:10px; line-height:1; color:#fff; background:var(--badge-rd); border:2px solid #fff; border-radius:999px; padding:2px 5px; }
 .newtag[hidden]{ display:none; }
 #newsBtn{ position:relative; }
 .news{ max-height:max(120px, calc(100vh - 210px)); overflow-y:auto; overscroll-behavior:contain; }   /* ながい ときは リストだけ スクロール（とじるは いつも 見える） */
 .news li{ display:block; }
-.news time{ display:block; font-size:11px; color:var(--orange-d); }
+.news time{ display:block; font-size:11px; color:var(--orange-tx); }
 .hardtag{ border-radius:999px; padding:1px 8px; font-size:12px; vertical-align:middle; }
 @media (orientation:landscape) and (max-height:420px){   /* 568×320 くらいでも スタートと あそびかたが きれない ように、けしきを ちぢめる */
   .title-wrap{ padding:6px 12px 8px; }
@@ -314,7 +314,7 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
 .node.avail{ opacity:1; cursor:pointer; box-shadow:0 0 0 3px #fff, 0 0 0 8px rgba(255,154,31,.55), 0 4px 6px rgba(0,0,0,.18); animation:pulse .8s ease-in-out infinite alternate; }
 .node.here::after{ content:''; position:absolute; right:-16px; top:-14px; width:24px; height:24px; background:var(--piyo) center/contain no-repeat; filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }   /* いまいる マス（ぴよの 絵） */
 @keyframes pulse{ from{ transform:scale(1); } to{ transform:scale(1.12); } }
-.mapstage{ margin:0 0 4px; font-size:16px; font-weight:900; color:var(--orange-d); }
+.mapstage{ margin:0 0 4px; font-size:16px; font-weight:900; color:var(--orange-tx); }
 .legend{ margin:8px 0 0; font-size:11px; line-height:1.7; color:var(--muted); }
 @media (max-height:700px){
   .unit{ min-height:70px; } .unit .uimg, .unit .uimg img{ height:36px; }
