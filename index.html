@@ -549,6 +549,7 @@ const KO_T = 0.7, KO_SLOW = 0.3;   // ステージの ボスを おいかえし�
 const PINCH = 0.25;         // おしろの HP が これ より すくないと、がめんの ふちが うすく 赤く ひかり、HP の バーが 赤く てんめつ
 // がめんの ゆれ：1＝小（たてだけ）、2＝中、3＝大。t＝びょう、a＝はば（せかいの px）
 const SHAKE = [null, { t: 0.18, a: 2, x: false }, { t: 0.3, a: 4, x: true }, { t: 0.6, a: 7, x: true }];
+const SHAKE_GAP = 0.6;   // ゆれの はじまりから この びょうの あいだは、おなじ つよさ いからの softShake() を かさねない
 const TREMBLE_T = 0.1;   // ふっとぶ てきが その場で ふるえて 見える びょう（見た目だけ。じっさいは もう とんでいる）
 const FALL_T = 1.2;      // こわれた とりで・おしろが すなけむりを あげながら じめんに しずむ びょう（すなけむりは その 0.4びょう あとの G.endT＝1.6 で きえる）
 const RING_DMG = 40;     // この こうげき力 いじょうの 一撃（つよい 一撃）は しょうげきはの わ・止め・画面の ゆれ（中）・ドン
@@ -1538,8 +1539,12 @@ function freeze(o, by, s) {
   if (!(o.frz >= s)) { o.frz = o.frzMax = s; o.frzA = 1; }
   if (by && by.st !== 'gone') { if (!(by.frz > 0)) by.frzMax = 0; by.frz = Math.max(by.frz || 0, s); }   // たたいた がわは ふるえない
 }
-// ゆれて いる とちゅうなら ゆらさない（乱戦で ゆれっぱなしに ならない ように）
-function softShake(n) { if (!(G.shk && G.shk.t < G.shk.life)) shake(n); }
+// まえの ゆれの はじまりから SHAKE_GAP びょうは おなじ つよさ いからの ゆれを はじめない（より つよい ゆれは まえのが おわって いれば よい）
+function softShake(n) {
+  const s = G.shk, next = SHAKE[n];
+  if (s && (s.t < s.life || (s.t < SHAKE_GAP && s.a >= next.a))) return;
+  shake(n);
+}
 // たたかいの 音：しゅるいごとに SND_GAP びょうに 1かい、高さを すこし ずらす。key＝間を かぞえる なまえ（ちがう 音でも わけて かぞえる とき）
 let hitV = 0;
 function bsnd(k, rate, key) {

@@ -9,7 +9,7 @@ const assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 let js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 js = js.replace(/\}\)\(\);\s*$/, 'window.__dbg={newsUnread,openNews,NEWS,newRun,loadRun,newRelics,openMap,stageAgain,carryMate,debugBattle,offerMates,goNode,startBattle,nextNodes,makeMap,battleDef,update,draw,deploy,upgradePurse,fireCannon,spawn,newBattle,hitBase,mateCard,' +
-  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,setCalm,get REDUCED(){return REDUCED},updateCamera,focusX,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
+  'fast,rushTag,strike,target,foeFace,skipWin,pinch,damage,waveHit,fxDemo,warmPlan,warmMap,poseH,unitScale,BOSS_SCALE,trail,showOverlay,tapBlocked,setCalm,get REDUCED(){return REDUCED},updateCamera,focusX,softShake,feel,SHAKE_GAP,FRZ,WAVE_FRZ,KB_DIST,HIT_RATES,SND_GAP,get hitV(){return hitV},frame,viewW,chargeX:typeof chargeX==="function"?chargeX:()=>NaN,STOP,WIN_T,CHARGE_T,KO_T,PINCH,RUSH,GUN,get stopT(){return stopT},get W(){return W},FLOORS,COLS,RELICS,UNITS,FOES,MOVES,UNIT_ORDER,PURSE,LV_MUL,get run(){return run},set run(v){run=v},get hardSel(){return hardSel},set hardSel(v){hardSel=v},REIN,reinX,offerMates,wins,setMode,openTitle,fxDemo2:fxDemo,get G(){return G},get mode(){return mode},get picks(){return picks}};\n})();');
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 Math.random = seeded(7);
@@ -1029,4 +1029,14 @@ console.log('ok  よわめ 設定');
   assert.ok(Math.abs(moveFast - moveNorm) < 1e-6, 'はやおくり で カメラの はやさが かわった: ' + moveFast + ' vs ' + moveNorm);
 }
 console.log('ok  カメラの ゆれどめ');
+// つよい 一撃の ゆれの 間引き：0.4びょう あとの おなじ つよさは はじまらず、0.65びょう あとは はじまる。ちいさな ゆれの 0.3びょう あとの つよい ゆれは はじまる
+{
+  D.debugBattle({ act: 0, r: 1, kind: 'fight', party: { piyo: 1 } }); D.G.shk = null;
+  D.softShake(2); const s1 = D.G.shk; assert.ok(s1 && s1.a === 4, 'さいしょの つよい ゆれが はじまらない');
+  D.feel(0.4); D.softShake(2); assert.strictEqual(D.G.shk, s1, '0.4びょう あとに おなじ ゆれが はじまった');
+  D.feel(0.25); D.softShake(2); assert.notStrictEqual(D.G.shk, s1, '0.65びょう あとに おなじ ゆれが はじまらない');
+  D.G.shk = null; D.softShake(1); const s2 = D.G.shk; assert.ok(s2 && s2.a === 2);
+  D.feel(0.3); D.softShake(2); assert.ok(D.G.shk !== s2 && D.G.shk.a === 4, 'ちいさな ゆれの 0.3びょう あとに つよい ゆれが はじまらない');
+}
+console.log('ok  ゆれの 間引き');
 console.log('ぜんぶ OK');
