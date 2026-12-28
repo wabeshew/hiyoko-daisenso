@@ -126,16 +126,27 @@ b, strong{ font-weight:900; }
 .ctl:focus-visible, .unit:focus-visible, .big:focus-visible, .sub:focus-visible, .round:focus-visible, .pick:focus-visible, .chip:focus-visible{ outline:3px solid #2f8fff; outline-offset:4px; }
 @media (orientation:landscape) and (max-height:540px){
   #hud{ padding:4px 12px 2px; }
-  #controls{ grid-template-columns:repeat(var(--c2,14), 1fr); gap:7px; padding:6px 10px 8px; }
+  #controls{ grid-template-columns:repeat(var(--c2,16), 1fr); gap:7px 5px; padding:6px 10px 8px; }
   .ctl, .unit{ grid-column:span 2; min-height:64px; }
-  .ctl{ flex-direction:column; gap:2px; padding:4px; }
+  .ctl{ grid-column:span 3; flex-direction:column; gap:2px; padding:4px 3px; }
   .ctl .tx{ align-items:center; }
   .ctl .ico{ font-size:20px; }
   .ctl .lbl{ font-size:11px; }
-  .ctl small{ font-size:10px; }
+  .ctl small{ font-size:9.5px; }
   .unit{ order:1; }
   .cannon{ order:2; }
   .unit .uimg, .unit .uimg img{ height:34px; }
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:740px){
+  .ctl .lbl{ font-size:10px; }
+  .ctl small{ font-size:9px; }
+  #purseCost::before{ display:none; }
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:620px){
+  #controls{ gap:7px 4px; padding:6px 6px 8px; }
+  .ctl{ padding:3px 2px; }
+  .ctl .lbl{ font-size:9px; }
+  .ctl small{ font-size:9px; }
 }
 
 /* がめんの うえに でる まど */
@@ -282,6 +293,17 @@ h2{ font-size:clamp(26px, 7.5vw, 34px); }
   .badge-r{ padding:4px 12px; }
   #controls.many{ gap:5px; }   /* なかまが 6人 いじょうの ときは ボタンが ほそいので つめる */
   #controls.many .ucost{ font-size:12px; padding:1px 4px; }
+}
+@media (max-width:359px){   /* 320px の たてむきで かご・ねだん・Lv が はみださない ように */
+  #controls{ gap:6px 4px; padding:8px 6px 10px; }
+  .ctl{ gap:3px; padding:4px 3px; }
+  .ctl .ico{ font-size:20px; }
+  .ctl .lbl{ font-size:12px; }
+  .ctl small{ font-size:9.5px; }
+  #purseCost::before{ display:none; }
+  .unit .ucost{ font-size:10px; padding:1px 3px; }
+  .unit .ulv{ font-size:9px; padding:1px 3px; top:3px; right:3px; }
+  #controls.many .ucost{ font-size:9.5px; padding:1px 2px; }
 }
 
 /* ちず：ぼうけんの ちず（かみ） */
@@ -2797,7 +2819,7 @@ function drawHero() {
 function setupUnitButtons() {
   const n = run ? run.slots : START_SLOTS;
   controls.classList.toggle('many', n > START_SLOTS);
-  controls.style.setProperty('--n', n); controls.style.setProperty('--c1', n * 2); controls.style.setProperty('--c2', n * 2 + 4);
+  controls.style.setProperty('--n', n); controls.style.setProperty('--c1', n * 2); controls.style.setProperty('--c2', n * 2 + 6);
   els.units.forEach((el, i) => {
     el.hidden = i >= n;
     const k = G.slots[i], lv = k ? run.party[k] : 0;
@@ -2821,7 +2843,7 @@ function hudUpdate() {
   els.units[0].classList.toggle('hint', !!run && !run.path.length && !G.deployed && G.t > 2.5 && !G.result);
   setText(els.purseLv, 'Lv' + (G.purse + 1));
   if (els.purseIco._lv !== G.purse) { els.purseIco._lv = G.purse; els.purseIco.innerHTML = ico(PURSE_IC[G.purse], '🧺'); els.purseIco.style.setProperty('--s', 0.8 + 0.1 * G.purse); }
-  setText(els.purseCost, P.up ? P.up + ' で おおきく' : 'いちばん おおきい！');
+  setText(els.purseCost, P.up ? P.up + ' で おおきく' : 'いちばん！');
   els.purseCost.classList.toggle('max', !P.up);
   els.purse.classList.toggle('poor', !P.up || g < P.up);
   const ready = G.cannon >= G.cannonCd;
