@@ -536,7 +536,9 @@ const BG_H = 236;        // せなかの けしきの 絵の 高さ（下の は
 // 手ごたえ（桜井 #003 #047 #103）。見せ場で 時間を とめる びょう（frame() が update を よばない だけで、たたかいの けっかは かわらない）
 // ラッシュタイム：たたかいが ながびくと（at びょう）、えさ・コケコッコー！が はやく たまり、てきも はやく でる（ばいりつ）。ボスの たたかいでは ボスが でた あとに なりやすい。
 // URL に ?rush を つけると 5びょうで はじまる（?rush=20 で 20びょう）。
-const RUSH = { at: 90, grain: 1.5, cannon: 1.5, foe: 1.25 };
+// hard＝むずかしい モードの ばいりつ（at は おなじ）。えさが はやく たまる 時間が ながいと 上手な 子には やさしすぎる ので ひかえめに
+const RUSH = { at: 45, grain: 1.5, cannon: 1.5, foe: 1.15, hard: { grain: 1.2, cannon: 1.0, foe: 1.15 } };
+const rushMul = k => (G && G.hard ? RUSH.hard : RUSH)[k];
 const RUSH_Q = typeof location !== 'undefined' && location.search.match(/[?&]rush(?:=(\d+))?(?:&|$)/);
 if (RUSH_Q) RUSH.at = +(RUSH_Q[1] || 5);
 // URL に ?slow=0.2 を つけると ぜんたいの じかんが 0.2ばい（?slow だけなら 0.25、0.05〜1）。?debug&slow=0.2 や ?fx=heavy&slow=0.2 も できる
@@ -734,6 +736,8 @@ const TIPS = [
 ];
 // おしらせ（タイトルの「おしらせ」。あたらしい ものを うえに たす。d は 公開した 日。ひらがな・カタカナ・分かち書きで みじかく）
 const NEWS = [
+  { d: '2026-12-29', t: 'ラッシュ タイムが はやく はじまる ように なったよ（45びょう）。えさが はやく たまる じかんが ながく なるよ' },
+  { d: '2026-12-29', t: 'むずかしい モードの ラッシュ タイムは、えさが すこし だけ はやく なる（×1.2）よ。コケコッコー！は はやく ならないよ' },
   { d: '2026-12-29', t: 'おしろ・とりで・ボスの HPが どれだけ へったか、きいろで みえる ように なったよ' },
   { d: '2026-12-29', t: 'とりでの たいほうの ヘビが どこに おちるか、かげと「！」で わかる ように なったよ' },
   { d: '2026-12-29', t: 'つづけて タップしても、まちがって えらんで しまわない ように したよ' },
@@ -1822,7 +1826,7 @@ function update(dt) {
   G.t += dt;
   if (G.demo) G.demo();   // ?fx の ためし
   if (G.result === 'win' && G.info) winSounds();
-  const rk = k => G.rush ? RUSH[k] : 1;
+  const rk = k => G.rush ? rushMul(k) : 1;
   G.grain = Math.min(purseMax(), G.grain + purseRate() * rk('grain') * dt);
   if (run && run.free) { G.purse = PURSE.length - 1; G.grain = purseMax(); }   // デバッグの えさ むげん
   if (G.grain >= purseMax()) G.capT += dt;
@@ -2823,7 +2827,7 @@ function winSounds() {
 // かった あとの 星・コインは タップで とばせる（何度も 見る がめん なので）。おした ゆびの つづきで とばない ように 0.3びょう まつ
 function skipWin() { if (G.result !== 'win' || !G.info || WIN_T - G.endT < 0.3) return false; G.endT = 0; stopT = 0; return true; }
 // ラッシュの はじまりの 帯：ほそい オレンジの 帯が みぎから はいって まんなかで とまり、ひだりへ ぬける。あそびは とめない
-const rushTag = () => 'えさ×' + RUSH.grain;
+const rushTag = () => 'えさ×' + rushMul('grain');
 function drawRushBand(c) {
   const t = c.t, bh = clamp(H * 0.15, 44, 90), z = bh / 60, cy = Math.max(H * 0.3, 90 + bh / 2);   // HP の バーと 「ラッシュ タイム」の 下
   const inK = 1 - (1 - clamp(t / 0.35, 0, 1)) ** 3, out = clamp((t - c.life + 0.4) / 0.4, 0, 1) ** 2;

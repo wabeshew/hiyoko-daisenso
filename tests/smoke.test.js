@@ -503,6 +503,14 @@ assert.strictEqual(D.rushTag(), 'えさ×1.5');
 const rAfter = rushRate();
 ['えさ', 'コケコッコー！'].forEach((n, i) => assert.ok(Math.abs(rAfter[i] / rBefore[i] - D.RUSH[i ? 'cannon' : 'grain']) < 1e-6, n + 'が はやく ならない: ' + rBefore[i] + "→" + rAfter[i]));
 assert.ok(Math.abs(rBefore[2] / rAfter[2] - D.RUSH.foe) < 1e-6, 'てきが はやく でない: ' + rBefore[2] + "→" + rAfter[2]);
+// むずかしい モードでは RUSH.hard の ばいりつ（ふだも）
+D.G.hard = true;
+const rHard = rushRate();
+['grain', 'cannon'].forEach((k, i) => assert.ok(Math.abs(rHard[i] / rBefore[i] - D.RUSH.hard[k]) < 1e-6, 'むずかしいの ラッシュ ' + k + ': ' + rBefore[i] + '→' + rHard[i]));
+assert.ok(Math.abs(rBefore[2] / rHard[2] - D.RUSH.hard.foe) < 1e-6, 'むずかしいの ラッシュ foe');
+assert.strictEqual(D.rushTag(), 'えさ×' + D.RUSH.hard.grain);
+assert.notStrictEqual(D.RUSH.hard.grain, D.RUSH.grain, 'むずかしいの えさの ばいりつが ふつうと おなじ（この テストが ためせない）');
+D.G.hard = false;
 // ボスの バナーが でて いる あいだは まって から
 D.debugBattle({ act: 0, r: D.FLOORS, kind: 'boss', party: { piyo: 1 } });
 D.G.waves.length = 0; D.G.t = D.RUSH.at - 0.1; D.G.foe.hp = D.G.foe.max * 0.6;

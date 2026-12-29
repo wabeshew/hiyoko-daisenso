@@ -69,7 +69,7 @@ module.exports = ({ D, fight, kid, seeded, store, SAVE, els }) => {
     D.newRun(carry); D.openMap();
     const fights = [[0, 0], [0, 0], [0, 0]], boss = [];
     const fight0 = fight;
-    fight = st => { const act = D.run.act; fight0(st); const G = D.G; stat.push({ boss: G.info.kind === 'boss', act, win: G.result === 'win', t: G.t, hp: G.home.hp / G.home.max }); };
+    fight = st => { const act = D.run.act; fight0(st); const G = D.G; stat.push({ boss: G.info.kind === 'boss', act, win: G.result === 'win', t: G.t, hp: G.home.hp / G.home.max, rush: !!G.rush }); };
     let used = 0;
     for (let guard = 0; guard < 1500; guard++) {
       if (D.mode === 'map') {
@@ -136,5 +136,10 @@ module.exports = ({ D, fight, kid, seeded, store, SAVE, els }) => {
     console.log('      ｜ボスの かち率 ' + B.map(b => b.length ? Math.round(100 * b.filter(x => x.win).length / b.length) + '%(' + b.length + ')' : '-').join(' '),
       '｜かった ときの おしろ ' + Math.round(100 * avg(one1.filter(x => x.win).map(x => x.hp))) + '%',
       '｜ながさ ざこ ' + Z.map(z => Math.round(avg(z.map(x => x.t)))).join('/') + 'びょう・ボス ' + B.map(b => Math.round(avg(b.map(x => x.t)))).join('/') + 'びょう');
+    // ながさの まんなか（中央値）と ラッシュが でた わりあい（ステージごと。かち・まけ こみ）
+    const med = a => { const s = a.map(x => x.t).sort((x, y) => x - y); return s.length ? Math.round(s[s.length >> 1]) : '-'; };
+    const rr = a => a.length ? Math.round(100 * a.filter(x => x.rush).length / a.length) + '%' : '-';
+    console.log('      ｜ながさの まんなか ざこ ' + Z.map(med).join('/') + '・ボス ' + B.map(med).join('/') + 'びょう',
+      '｜ラッシュが でた ざこ ' + Z.map(rr).join(' ') + '・ボス ' + B.map(rr).join(' '));
   }
 };
